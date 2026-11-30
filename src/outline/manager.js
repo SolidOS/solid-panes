@@ -427,6 +427,7 @@ export default function (context) {
         resourceLogic.containerHasIndexDocument(subject)) ||
       kb.holds(subject, UI.ns.ldp('contains'), indexDocument, subject.doc())
     )
+    let resolvedDetails = false
     if (hasIndexDocument) {
       subject = typeof resourceLogic?.getContainerIndexThing === 'function'
         ? resourceLogic.getContainerIndexThing(subject)
@@ -436,13 +437,28 @@ export default function (context) {
       if (explorerStates.get(provider) !== state) return provider
       provider.subjectUri = subject.uri
       provider.setAttribute('about', subject.toNT())
+    } else if (options.solo && !requiredPane && !options.folderView && subject.uri.endsWith('/')) {
+      const detailsDocument = $rdf.sym(`${subject.uri}details.ttl`)
+      if (kb.holds(subject, UI.ns.ldp('contains'), detailsDocument, subject.doc())) {
+        await kb.fetcher.load(detailsDocument)
+        if (explorerStates.get(provider) !== state) return provider
+        const event = $rdf.sym(`${detailsDocument.uri}#event`)
+        if (kb.holds(event, undefined, undefined, detailsDocument)) {
+          subject = event
+          resolvedDetails = true
+          relevantPanes = await loadRelevantPanes(subject, context)
+          if (explorerStates.get(provider) !== state) return provider
+          provider.subjectUri = subject.uri
+          provider.setAttribute('about', subject.toNT())
+        }
+      }
     }
 
     provider.relevantPanes = relevantPanes
     provider.pane = requiredPane || UI.getPreferredPane(subject, context, relevantPanes)
     const isRootResource = !!(subject && subject.uri && subject.site && subject.site().uri === subject.uri)
     const viewerPodOnly = !!options.headerOnlyInViewerPod
-    const showHeader = !subject.uri.endsWith('/index.ttl#this') && deriveExplorerHeader({
+    const showHeader = !resolvedDetails && !subject.uri.endsWith('/index.ttl#this') && deriveExplorerHeader({
       isRootResource,
       isWebId: isWebIdUri(subject),
       viewerPodOnly,

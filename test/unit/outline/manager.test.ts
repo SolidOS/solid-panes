@@ -29,6 +29,7 @@ vi.mock('pane-registry', () => ({
 }))
 
 import OutlineManager, { dismissErrorStateOnClose } from '../../../src/outline/manager'
+import { schedulePane } from '../../../src/schedule/schedulePane'
 import { onNavigated, type NavigatedDetail } from '../../../src/navigation/events'
 import { lit, NamedNode, sym, blankNode } from 'rdflib'
 import { findByText, getByText } from '@testing-library/dom'
@@ -566,6 +567,77 @@ describe('manager', () => {
         } finally {
           load.mockRestore()
           store.removeMany(subject, contains, indexDocument, subject.doc())
+        }
+      })
+
+      it.each([
+        [true, false, true],
+        [false, false, false],
+        [true, true, false]
+      ])('resolves a details event only for direct navigation (event: %s, explicit pane: %s)', async (hasEvent, explicit, resolves) => {
+        const container = sym(`${window.location.origin}/schedule-container/`)
+        const details = sym(`${container.uri}details.ttl`)
+        const event = sym(`${details.uri}#event`)
+        const contains = sym('http://www.w3.org/ns/ldp#contains')
+        const rdfType = sym('http://www.w3.org/1999/02/22-rdf-syntax-ns#type')
+        store.add(container, contains, details, container.doc())
+        if (hasEvent) store.add(event, rdfType, sym('http://www.w3.org/ns/pim/schedule#SchedulableEvent'), details)
+        const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
+        const manager = new OutlineManager({
+          dom: document,
+          session: { store, paneRegistry: mockPaneRegistry }
+        })
+        try {
+          const provider = manager.propertyTable(container, undefined, explicit ? MockPane : undefined, { solo: true })
+          document.body.appendChild(provider)
+          await vi.waitFor(() => expect(provider.querySelector('.paneDiv')).not.toBeNull())
+
+          expect(provider.subjectUri).toBe(resolves ? event.uri : container.uri)
+          if (resolves) expect(provider.querySelector('solid-ui-file-explorer-header')).toBeNull()
+          if (explicit) expect(load).not.toHaveBeenCalledWith(details)
+        } finally {
+          load.mockRestore()
+          store.removeMany(container, contains, details, container.doc())
+          store.removeMany(event, undefined, undefined, details)
+        }
+      })
+
+      it('requires the event subject for ordinary relevant-pane selection', async () => {
+        const container = sym(`${window.location.origin}/schedule-selection/`)
+        const details = sym(`${container.uri}details.ttl`)
+        const event = sym(`${details.uri}#event`)
+        store.add(event, sym('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'), sym('http://www.w3.org/ns/pim/schedule#SchedulableEvent'), details)
+        const { getRelevantPanes } = await vi.importActual<typeof import('solid-ui')>('solid-ui')
+        const context = { session: { store, paneRegistry: { list: [schedulePane] } } } as unknown as Parameters<typeof getRelevantPanes>[1]
+        try {
+          expect(await getRelevantPanes(container, context)).not.toContain(schedulePane)
+          expect(await getRelevantPanes(event, context)).toContain(schedulePane)
+        } finally {
+          store.removeMany(event, undefined, undefined, details)
+        }
+      })
+
+      it.each(['index', 'folder-view'])('preserves %s precedence over details.ttl', async mode => {
+        const container = sym(`${window.location.origin}/details-precedence/`)
+        const details = sym(`${container.uri}details.ttl`)
+        const event = sym(`${details.uri}#event`)
+        const index = sym(`${container.uri}index.ttl#this`)
+        const contains = sym('http://www.w3.org/ns/ldp#contains')
+        store.add(container, contains, details, container.doc())
+        store.add(event, sym('https://example.test/p'), sym('https://example.test/o'), details)
+        if (mode === 'index') store.add(container, contains, index.doc(), container.doc())
+        const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
+        const manager = new OutlineManager({ dom: document, session: { store, paneRegistry: mockPaneRegistry } })
+        try {
+          const provider = manager.propertyTable(container, undefined, undefined, { solo: true, folderView: mode === 'folder-view' })
+          document.body.appendChild(provider)
+          await vi.waitFor(() => expect(provider.querySelector('.paneDiv')).not.toBeNull())
+          expect(provider.subjectUri).toBe(mode === 'index' ? index.uri : container.uri)
+          expect(load).not.toHaveBeenCalledWith(details)
+        } finally {
+          load.mockRestore()
+          store.removeMany(container, contains, undefined, container.doc())
+          store.removeMany(event, undefined, undefined, details)
         }
       })
 
