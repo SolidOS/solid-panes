@@ -602,6 +602,32 @@ describe('manager', () => {
         }
       })
 
+      it('keeps an ordinary container when details contains an untyped event', async () => {
+        const container = sym(`${window.location.origin}/untyped-schedule-container/`)
+        const details = sym(`${container.uri}details.ttl`)
+        const event = sym(`${details.uri}#event`)
+        const contains = sym('http://www.w3.org/ns/ldp#contains')
+        store.add(container, contains, details, container.doc())
+        store.add(event, sym('https://example.test/summary'), sym('https://example.test/untyped'), details)
+        const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
+        const manager = new OutlineManager({
+          dom: document,
+          session: { store, paneRegistry: mockPaneRegistry }
+        })
+        try {
+          const provider = manager.propertyTable(container, undefined, undefined, { solo: true })
+          document.body.appendChild(provider)
+          await vi.waitFor(() => expect(provider.querySelector('.paneDiv')).not.toBeNull())
+
+          expect(provider.subjectUri).toBe(container.uri)
+          expect(provider.querySelector('solid-ui-file-explorer-header')).not.toBeNull()
+        } finally {
+          load.mockRestore()
+          store.removeMany(container, contains, details, container.doc())
+          store.removeMany(event, undefined, undefined, details)
+        }
+      })
+
       it('requires the event subject for ordinary relevant-pane selection', async () => {
         const container = sym(`${window.location.origin}/schedule-selection/`)
         const details = sym(`${container.uri}details.ttl`)
