@@ -440,10 +440,16 @@ export default function (context) {
     } else if (options.solo && !requiredPane && !options.folderView && subject.uri.endsWith('/')) {
       const detailsDocument = $rdf.sym(`${subject.uri}details.ttl`)
       if (kb.holds(subject, UI.ns.ldp('contains'), detailsDocument, subject.doc())) {
-        await kb.fetcher.load(detailsDocument)
+        let detailsLoaded = false
+        try {
+          await kb.fetcher.load(detailsDocument)
+          detailsLoaded = true
+        } catch (error) {
+          UI.log.error('outline: Failed to load scheduling details: ' + UI.utils.stackString(error))
+        }
         if (explorerStates.get(provider) !== state) return provider
         const event = $rdf.sym(`${detailsDocument.uri}#event`)
-        if (kb.holds(event, undefined, undefined, detailsDocument)) {
+        if (detailsLoaded && kb.findTypeURIs(event)['http://www.w3.org/ns/pim/schedule#SchedulableEvent']) {
           subject = event
           resolvedDetails = true
           relevantPanes = await loadRelevantPanes(subject, context)
