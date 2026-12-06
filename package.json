@@ -69,11 +69,11 @@
     "markdown-it": "^15.0.3",
     "meeting-pane": "4.1.1-0",
     "mime-types": "^3.0.2",
-    "pane-registry": "5.1.3-2",
+    "pane-registry": "5.1.3-3",
     "pdfjs-dist": "^6.5.438",
     "profile-pane": "4.1.1-0",
     "rdflib": "2.4.1",
-    "solid-logic": "6.2.2-2",
+    "solid-logic": "6.2.2-3",
     "solid-namespace": "^0.5.4",
     "solid-ui": "5.1.2-1",
     "source-pane": "4.1.1-0"
