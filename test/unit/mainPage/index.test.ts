@@ -26,9 +26,13 @@ vi.mock('../../../src/mainPage/profileHeading', () => ({
 vi.mock('../../../src/utils/paneUtils', () => ({
   getProfilePaneFromURI: getProfilePane,
   getSocialPaneFromURI: getSocialPane,
-  getFolderPaneForStorage: getFolderPane
+  getFolderPaneForStorage: getFolderPane,
+  getFolderPanesFromURI: vi.fn(async () => [])
 }))
-vi.mock('../../../src/utils/webIdUtils', () => ({ isWebIdUri: isWebId }))
+vi.mock('../../../src/utils/webIdUtils', () => ({
+  isWebIdUri: isWebId,
+  loadProfileFromURI: async (subject: ReturnType<typeof store.sym>) => subject
+}))
 
 import { initMainPage, refreshUI } from '../../../src/mainPage'
 import { resolveSource } from '../../../src/navigation/options'

@@ -90,8 +90,14 @@ export function createNavigationController (deps: NavigationDeps): NavigationCon
       if (view.kind === 'storage') return getFolderPaneForStorage(paneSubject)
     }
     if (view.pane) return byName(view.pane) ?? undefined
-    // With nothing recorded, the URL decides: a WebID shows its profile, a storage its storage view
-    return isWebIdUri(subject) ? getProfilePaneFromURI(subject, byName) : storageAt(subject)
+    if (isWebIdUri(subject)) {
+      const context = await podContextOf(subject.uri)
+      if (context.viewer && store.sym(context.viewer).doc().sameTerm(subject.doc()) && context.viewerStorages.length) {
+        return getFolderPaneForStorage(store.sym(context.viewerStorages[0]))
+      }
+      return getProfilePaneFromURI(subject, byName)
+    }
+    return storageAt(subject)
   }
 
   async function paneFor (intent: NavigationIntent, subject: NamedNode, state: NavigationState): Promise<DisplayedPane> {

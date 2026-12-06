@@ -274,6 +274,15 @@ describe('manager', () => {
         return { manager, folderPane }
       }
 
+      it.each(['notes.txt', 'application/'])('hosts a direct %s in the storage shell without an outer file header', async path => {
+        const { manager } = setup()
+        const subject = sym(`${root}${path}`)
+        const provider = manager.propertyTable(subject, undefined, undefined, { solo: true })
+        document.body.appendChild(provider)
+        await vi.waitFor(() => expect(provider).toHaveTextContent(`Storage shell for ${subject.uri}`))
+        expect(provider.querySelector('solid-ui-file-explorer-header')).toBeNull()
+      })
+
       async function opened (target: string) {
         const { manager, folderPane } = setup()
         window.history.replaceState({}, '', target)

@@ -359,6 +359,15 @@ export default function (context) {
   async function expandedProviderTR (subject, requiredPane, options, provider) {
     options = options || {}
 
+    // Keep storage navigation around direct resources as well as listings.
+    // Pane changes then belong to the folder shell instead of replacing it.
+    if (options.solo && !requiredPane && !options.folderView && !isWebIdUri(subject)) {
+      const folder = context.session.paneRegistry.byName('folder')
+      if (folder?.name === 'folder') {
+        return expandedProviderTR(subject, folder, { ...options, folderView: 'container' }, provider)
+      }
+    }
+
     provider = provider || dom.createElement(EXPLORER_PROVIDER_TAG)
     const previousState = explorerStates.get(provider)
     const state = {
