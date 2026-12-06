@@ -938,8 +938,10 @@ describe('manager', () => {
         expect(result).toHaveClass('obj')
       })
       it('shows an expand icon', () => {
-        const img = result.firstChild
-        expect(img.nodeName).toBe('IMG')
+        const button = result.firstChild
+        expect(button.nodeName).toBe('BUTTON')
+        expect(button).toHaveAttribute('aria-label', 'View details')
+        const img = button.firstChild
         expect(img).toHaveAttribute('src', 'https://solidos.github.io/solid-ui/src/originalIcons/tbl-expand-trans.png')
       })
       it('shows the node label', () => {
@@ -1082,8 +1084,10 @@ describe('manager', () => {
         expect(result).toHaveClass('obj')
       })
       it('shows an expand icon', () => {
-        const img = result.firstChild
-        expect(img.nodeName).toBe('IMG')
+        const button = result.firstChild
+        expect(button.nodeName).toBe('BUTTON')
+        expect(button).toHaveAttribute('aria-label', 'View details')
+        const img = button.firstChild
         expect(img).toHaveAttribute('src', 'https://solidos.github.io/solid-ui/src/originalIcons/tbl-expand-trans.png')
       })
       it('shows the phone number', () => {

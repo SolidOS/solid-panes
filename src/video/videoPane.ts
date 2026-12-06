@@ -4,6 +4,7 @@
 import { icons, log } from 'solid-ui'
 import { Util } from 'rdflib'
 import './videoPane.css'
+import { resourceFilename } from '../humanReadable/previewHelpers'
 
 export default {
   icon: icons.iconBase + 'noun_1619.svg',
@@ -29,7 +30,7 @@ export default {
     div.dataset.layout = context.environment?.layout ?? 'desktop'
     const video = div.appendChild(dom.createElement('video'))
     video.setAttribute('controls', 'yes')
-    video.setAttribute('aria-label', 'Video preview')
+    video.setAttribute('aria-label', `Video preview of ${resourceFilename(subject.uri)}`)
     video.setAttribute('playsinline', '')
     let active = true
     let objectURL: string | undefined
