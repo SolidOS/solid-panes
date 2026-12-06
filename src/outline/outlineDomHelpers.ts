@@ -27,24 +27,19 @@ export function createOutlineDomHelpers ({
   removeNodeIconMouseDownListener
 }) {
   function appendRemoveIcon (node, subject, removeNode) {
-    const button = dom.createElement('button')
-    button.type = 'button'
-    button.className = 'outline-icon-button'
-    button.setAttribute('aria-label', 'Remove node')
     const image = utils.AJARImage(
       outlineIcons.src.icon_remove_node,
-      '',
+      'remove',
       undefined,
       dom
     )
-    button.appendChild(image)
-    button.addEventListener('click', removeNodeIconMouseDownListener)
+    image.addEventListener('click', removeNodeIconMouseDownListener)
     image.node = removeNode
     image.setAttribute('about', subject.toNT())
     image.style.marginLeft = '5px'
     image.style.marginRight = '10px'
-    node.appendChild(button)
-    return button
+    node.appendChild(image)
+    return image
   }
 
   const termWidget = {} as TermWidget
@@ -131,19 +126,14 @@ export function createOutlineDomHelpers ({
           obj.value.slice(0, 7) === 'http://'))
     ) {
       objectDiv.setAttribute('about', obj.toNT())
-      const expandButton = dom.createElement('button')
-      expandButton.type = 'button'
-      expandButton.className = 'outline-icon-button'
-      expandButton.setAttribute('aria-label', 'View details')
-      const expandIcon = UI.utils.AJARImage(
+      objectDiv.appendChild(
+        UI.utils.AJARImage(
           UI.icons.originalIconBase + 'tbl-expand-trans.png',
-          '',
+          'expand',
           undefined,
           dom
         )
-      expandButton.appendChild(expandIcon)
-      expandButton.addEventListener('click', expandMouseDownListener)
-      objectDiv.appendChild(expandButton)
+      ).addEventListener('click', expandMouseDownListener)
     }
     objectDiv.setAttribute('class', theClass)
     if (kb.whether(obj, UI.ns.rdf('type'), UI.ns.link('Request'))) {
