@@ -92,7 +92,7 @@ export function createNavigationController (deps: NavigationDeps): NavigationCon
     if (view.pane) return byName(view.pane) ?? undefined
     if (isWebIdUri(subject)) {
       const context = await podContextOf(subject.uri)
-      if (context.viewer && store.sym(context.viewer).doc().sameTerm(subject.doc()) && context.viewerStorages.length) {
+      if (context.viewer && store.sym(context.viewer).sameTerm(subject) && context.viewerStorages.length) {
         return getFolderPaneForStorage(store.sym(context.viewerStorages[0]))
       }
       return getProfilePaneFromURI(subject, byName)
