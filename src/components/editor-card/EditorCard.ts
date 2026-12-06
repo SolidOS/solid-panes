@@ -1,6 +1,8 @@
 import { html } from 'lit'
-import { customElement, property, query } from 'lit/decorators.js'
+import { customElement, property, query, state } from 'lit/decorators.js'
 import { WebComponent, type CodeEditor } from 'solid-ui'
+import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import styles from './EditorCard.styles.css'
 
 @customElement('solid-panes-editor-card')
@@ -9,6 +11,9 @@ export default class EditorCard extends WebComponent {
 
   private _editor?: CodeEditor
   private _initializing = false
+
+  @state()
+  accessor _editorError = ''
 
   @query('.editor')
   accessor _editorMount: HTMLDivElement | null = null
@@ -36,6 +41,7 @@ export default class EditorCard extends WebComponent {
   private async _initializeEditor () {
     if (this._editor || this._initializing) return
     this._initializing = true
+    this._editorError = ''
     const editorDiv = this._editorMount
 
     if (!editorDiv) {
@@ -63,11 +69,18 @@ export default class EditorCard extends WebComponent {
       }
       this._editor?.setReadOnly(true)
     } catch (err) {
-      // TODO: Bring in error handling and debug
-      console.log('Error loading CodeEditor module:', err)
+      this._editorError = `Unable to load the read-only editor: ${err instanceof Error ? err.message : String(err)}`
     } finally {
       this._initializing = false
     }
+  }
+
+  private retryEditor = () => {
+    void this._initializeEditor()
+  }
+
+  private dismissEditorError = () => {
+    this._editorError = ''
   }
 
   async firstUpdated () {
@@ -88,6 +101,17 @@ export default class EditorCard extends WebComponent {
     return html`
       <section class="editor-card">
         <div class="editor"></div>
+        ${this._editorError
+          ? html`
+            <solid-ui-error-state
+              title="Unable to load the read-only editor"
+              .message=${this._editorError}
+              @close=${this.dismissEditorError}
+            >
+              <solid-ui-button @click=${this.retryEditor}>Retry</solid-ui-button>
+            </solid-ui-error-state>
+          `
+          : ''}
       </section>
     `
   }
