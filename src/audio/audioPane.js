@@ -156,6 +156,7 @@ export default {
     const audioControl = function (song, autoplay) {
       const audio = dom.createElement('audio')
       audio.setAttribute('controls', 'yes')
+      audio.setAttribute('aria-label', `Audio preview of ${removeExtension(song.uri.split('/').pop() || song.uri)}`)
       // get audio with authenticated fetch
       kb.fetcher._fetch(song.uri)
         .then(function (response) {

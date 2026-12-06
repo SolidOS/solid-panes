@@ -6,6 +6,7 @@ import * as UI from 'solid-ui'
 import type { DataBrowserContext } from 'pane-registry'
 import type { NamedNode } from 'rdflib'
 import './imagePane.css'
+import { resourceFilename } from './humanReadable/previewHelpers'
 
 type FetcherLike = {
   getHeader: (subject: NamedNode, header: string) => string[] | undefined
@@ -76,7 +77,8 @@ export const imagePane: ImagePane = {
     const div = myDocument.createElement('div')
     div.setAttribute('class', 'image-pane')
     const img = myDocument.createElement('img')
-    img.setAttribute('alt', 'Image preview')
+    const imageName = resourceFilename(subject.uri)
+    img.setAttribute('alt', `Image preview of ${imageName}`)
     let active = true
     let objectURL: string | undefined
     const observer = new MutationObserver(() => {
@@ -96,7 +98,7 @@ export const imagePane: ImagePane = {
     const handleImageError = () => {
       if (!active) return
       cleanup()
-      img.setAttribute('alt', 'Unable to load image')
+      img.setAttribute('alt', `Unable to load image ${imageName}`)
       UI.log.warn('Unable to load image resource')
     }
 
@@ -122,7 +124,7 @@ export const imagePane: ImagePane = {
       .catch(function (error: unknown) {
         if (!active) return
         cleanup()
-        img.setAttribute('alt', 'Unable to load image')
+        img.setAttribute('alt', `Unable to load image ${imageName}`)
         UI.log.warn('Unable to load image resource: ' + error)
       })
     img.classList.add('image-pane__image')

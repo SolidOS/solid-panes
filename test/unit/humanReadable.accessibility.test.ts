@@ -129,7 +129,7 @@ describe('Human Readable accessibility', () => {
     await vi.waitFor(() => {
       expect(image.querySelector('img')).not.toBeNull()
     })
-    expect(image.querySelector('img')).toHaveAttribute('alt', 'Image preview')
+    expect(image.querySelector('img')).toHaveAttribute('alt', 'Image preview of resource')
     await expectAxeClean(image)
 
     const videoResponse = {
@@ -153,7 +153,7 @@ describe('Human Readable accessibility', () => {
     })
 
     await vi.waitFor(() => {
-      expect(pane.querySelector('img')).toHaveAttribute('alt', 'Unable to load image')
+      expect(pane.querySelector('img')).toHaveAttribute('alt', 'Unable to load image resource')
     })
     await expectAxeClean(pane)
   })
