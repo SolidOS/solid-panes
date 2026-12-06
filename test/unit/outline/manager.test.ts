@@ -269,7 +269,13 @@ describe('manager', () => {
         const manager: OutlineManager = new OutlineManager({
           dom: document,
           getOutliner: () => manager,
-          session: { paneRegistry: { list: [folderPane], byName: () => folderPane }, store }
+          session: {
+            paneRegistry: {
+              list: [MockPane, folderPane],
+              byName: (name: string) => name === 'folder' ? folderPane : MockPane
+            },
+            store
+          }
         })
         return { manager, folderPane }
       }
@@ -533,7 +539,14 @@ describe('manager', () => {
         }
         const manager = new OutlineManager({
           dom: document,
-          session: { store, logic: { resource }, paneRegistry: mockPaneRegistry }
+          session: {
+            store,
+            logic: { resource },
+            paneRegistry: {
+              ...mockPaneRegistry,
+              byName: (name: string) => name === 'folder' ? { name: 'folder' } : MockPane
+            }
+          }
         })
         try {
           const provider = manager.propertyTable(subject, undefined, explicit ? MockPane : undefined, { solo: true })
@@ -563,7 +576,13 @@ describe('manager', () => {
         const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
         const manager = new OutlineManager({
           dom: document,
-          session: { store, paneRegistry: mockPaneRegistry }
+          session: {
+            store,
+            paneRegistry: {
+              ...mockPaneRegistry,
+              byName: (name: string) => name === 'folder' ? { name: 'folder' } : MockPane
+            }
+          }
         })
         try {
           const provider = manager.propertyTable(subject, undefined, undefined, { solo: true })
