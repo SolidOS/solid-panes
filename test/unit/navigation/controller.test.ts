@@ -167,6 +167,20 @@ describe('when a pane cannot be built', () => {
 })
 
 describe('restoring a history entry', () => {
+  it('opens storage on the viewer\'s own profile without changing explicit Profile navigation', async () => {
+    isWebId.mockReturnValue(true)
+    podContextOf.mockResolvedValue({
+      viewer: owner,
+      owner,
+      viewerStorages: [storagePane.subject.uri],
+      storagePanes: [storagePane as never]
+    })
+    await controller.show({ kind: 'restore', subject: owner })
+    expect(GotoSubject.mock.calls[0][2]).toBe(storagePane)
+    await controller.show({ kind: 'profile', subject: owner, source: 'accountMenu' })
+    expect(GotoSubject.mock.calls[1][2]).toBe(profilePane)
+  })
+
   it('displays what the current entry displays', async () => {
     window.history.replaceState({ paneName: 'social', paneUri: owner }, '', '/timea2/docs/')
 
