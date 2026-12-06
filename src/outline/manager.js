@@ -363,7 +363,7 @@ export default function (context) {
     // Pane changes then belong to the folder shell instead of replacing it.
     if (options.solo && !requiredPane && !options.folderView && !isWebIdUri(subject)) {
       const folder = context.session.paneRegistry.byName('folder')
-      if (folder?.name === 'folder') {
+      if (folder?.name === 'folder' && typeof folder.render === 'function') {
         return expandedProviderTR(subject, folder, { ...options, folderView: 'container' }, provider)
       }
     }
