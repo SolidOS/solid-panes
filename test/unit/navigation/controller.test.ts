@@ -65,6 +65,9 @@ beforeEach(() => {
   })
   navbar = document.createElement('solid-panes-navbar')
   document.body.appendChild(navbar)
+  const status = document.createElement('div')
+  status.id = 'MainContentStatus'
+  document.body.appendChild(status)
 
   getProfilePane.mockResolvedValue(profilePane)
   getSocialPane.mockResolvedValue(socialPane)
@@ -83,6 +86,14 @@ afterEach(() => {
 const sourceOfCall = (index = 0) => resolveSource(GotoSubject.mock.calls[index][6])
 
 describe('showing a profile, friends or storage', () => {
+  it('announces navigation without claiming content has loaded or replacing the outline title', async () => {
+    GotoSubject.mockImplementationOnce(() => { document.title = 'Profile name' })
+    await controller.show({ kind: 'profile', subject: owner })
+
+    expect(document.getElementById('MainContentStatus')).toHaveTextContent('Opening profile')
+    expect(document.title).toBe('Profile name')
+  })
+
   it('displays the person\'s pane for the page URL, then selects it in the navbar and refreshes the heading', async () => {
     await controller.show({ kind: 'profile', subject: owner })
 

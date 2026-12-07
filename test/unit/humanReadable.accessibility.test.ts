@@ -154,6 +154,7 @@ describe('Human Readable accessibility', () => {
 
     await vi.waitFor(() => {
       expect(pane.querySelector('img')).toHaveAttribute('alt', 'Unable to load image resource')
+      expect(pane.querySelector('solid-ui-error-state')).not.toBeNull()
     })
     await expectAxeClean(pane)
   })

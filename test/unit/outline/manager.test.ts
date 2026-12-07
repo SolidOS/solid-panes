@@ -968,6 +968,13 @@ describe('manager', () => {
           expect(error).toHaveTextContent('Mock Pane for https://namednode.example/')
         })
 
+        it('expands from the keyboard', async () => {
+          const expand = result.firstChild as HTMLElement
+          expand.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+          const error = await findByText(result.parentNode, /Mock Pane/)
+          expect(error).toHaveTextContent('Mock Pane for https://namednode.example/')
+        })
+
         it('selects the first property object inside an expanded provider', () => {
           const manager = new OutlineManager({ dom: document, session: { paneRegistry: mockPaneRegistry } })
           const outer = manager.outlineObjectDiv(sym('https://outer.example/'), null, null, null)
