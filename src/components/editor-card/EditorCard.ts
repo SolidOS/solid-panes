@@ -110,7 +110,7 @@ export default class EditorCard extends WebComponent {
       this._editor.destroy()
       this._editor = undefined
       this._initializeEditor()
-    } else if (!this._editor && !this._initializing) {
+    } else if (!this._editor && !this._initializing && !changed.has('_editorError')) {
       this._initializeEditor()
     }
   }

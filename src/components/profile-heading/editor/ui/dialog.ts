@@ -381,7 +381,8 @@ function openModal ({
 
   return new Promise<DialogButtonValue>((resolve) => {
     const finish = (value: DialogButtonValue) => {
-      if (activeDialogCancel === cancel) activeDialogCancel = null
+      if (activeDialogCancel !== cancel) return
+      activeDialogCancel = null
       closeModal(value)
       resolve(value)
     }

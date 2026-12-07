@@ -156,9 +156,10 @@ export async function refreshProfileHeading (force = false): Promise<void> {
 
   const pageUrl = headingPageUrl()
   const navigationKey = `${pageUrl}|${readNavigationState().view.subject ?? ''}|${readNavigationState().view.pane ?? ''}`
-  const request = navigationKey === latestNavigationKey
+  const request = !force && navigationKey === latestNavigationKey
     ? headingGeneration
     : ++headingGeneration
+  if (navigationKey !== latestNavigationKey) loadingPaneKey = ''
   latestNavigationKey = navigationKey
   const pod = await getPodContext(pageUrl)
   if (request !== headingGeneration) return

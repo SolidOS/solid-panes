@@ -107,12 +107,18 @@ export const slideshowPane: SlideshowPane = {
       if (disposed) return
       makeBSS(`#${id}`, options)
     })
-    div.addEventListener('DOMNodeRemoved', function () {
+    const observer = new MutationObserver(records => {
+      const removed = records.some(record => Array.from(record.removedNodes)
+        .some(node => node === div || node.contains(div)))
+      if (div.isConnected || !removed) return
       disposed = true
       view.cancelAnimationFrame?.(frame)
       objectUrls.forEach(url => URL.revokeObjectURL(url))
       objectUrls.clear()
-    }, { once: true })
+      observer.disconnect()
+    })
+    const observationRoot = dom.body ?? dom.documentElement
+    if (observationRoot) observer.observe(observationRoot, { childList: true, subtree: true })
 
     return div
   }

@@ -116,6 +116,7 @@ describe('page-level profile heading', () => {
 
     window.history.replaceState({ paneName: 'profile', paneUri: first.value }, '', '/')
     const stale = refreshProfileHeading(true)
+    await vi.waitFor(() => expect(finishFirst).toBeTypeOf('function'))
     window.history.replaceState({ paneName: 'profile', paneUri: second.value }, '', '/')
     await refreshProfileHeading(true)
     finishFirst({ owner: first.value, storagePanes: [], viewerStorages: [] })
