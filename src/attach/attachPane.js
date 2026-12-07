@@ -335,7 +335,7 @@ export default {
               if (dispalyable(kb, x) || x.uri.slice(-4) == ".pdf" || x.uri.slice(-4) == ".png" || x.uri.slice(-5) == ".html" ||
                       x.uri.slice(-5) == ".jpeg") { // @@@@@@ MAJOR KLUDGE! use metadata after HEAD
                   preview.innerHTML = '<iframe height="100%" width="100%"src="'
-                      + x.uri + '">' + x.uri + '</iframe>'
+                      + x.uri + '" title="Embedded attachment preview">' + x.uri + '</iframe>'
               } else {
               }
           */
