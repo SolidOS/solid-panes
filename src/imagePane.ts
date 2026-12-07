@@ -7,6 +7,7 @@ import type { DataBrowserContext } from 'pane-registry'
 import type { NamedNode } from 'rdflib'
 import './imagePane.css'
 import { resourceFilename } from './humanReadable/previewHelpers'
+import 'solid-ui/components/error-state'
 
 type FetcherLike = {
   getHeader: (subject: NamedNode, header: string) => string[] | undefined
@@ -99,7 +100,16 @@ export const imagePane: ImagePane = {
       if (!active) return
       cleanup()
       img.setAttribute('alt', `Unable to load image ${imageName}`)
+      showImageError()
       UI.log.warn('Unable to load image resource')
+    }
+
+    const showImageError = () => {
+      const error = myDocument.createElement('solid-ui-error-state')
+      error.setAttribute('title', 'Unable to load image')
+      error.setAttribute('message', `Unable to load image ${imageName}.`)
+      error.addEventListener('close', () => error.remove())
+      div.appendChild(error)
     }
 
     const observationRoot = myDocument.body ?? myDocument.documentElement
@@ -125,6 +135,7 @@ export const imagePane: ImagePane = {
         if (!active) return
         cleanup()
         img.setAttribute('alt', `Unable to load image ${imageName}`)
+        showImageError()
         UI.log.warn('Unable to load image resource: ' + error)
       })
     img.classList.add('image-pane__image')
