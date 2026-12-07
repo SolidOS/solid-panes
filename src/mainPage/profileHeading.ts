@@ -1,4 +1,5 @@
 import { authn, authSession, store } from 'solid-logic'
+import { log } from 'solid-ui'
 import { NamedNode } from 'rdflib'
 import type { ProfileDetails } from '../components/profile-heading/editor/sections/heading/types'
 import type { ProfileHeadingEditContext } from '../components/profile-heading/ProfileHeading'
@@ -16,6 +17,8 @@ const PROFILE_HEADING_TAG = 'solid-panes-profile-heading'
 const PROFILE_HEADING_MOUNT_ID = 'profile-heading-mount'
 
 let refreshRequest = 0
+let headingGeneration = 0
+let latestNavigationKey = ''
 let navigatedListenerRegistered = false
 let authListenersRegistered = false
 let profileSavedListenerRegistered = false
@@ -52,7 +55,7 @@ function showHeading (mount: HTMLElement): void {
   }
   animation.finished.then(finish, (error: unknown) => {
     if (showAnimations.get(mount) !== animation) return
-    console.error('Failed to animate profile heading appearance.', error)
+    log.error(`Failed to animate profile heading appearance. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
     finish()
   })
 }
@@ -109,7 +112,7 @@ function hideHeading (mount: HTMLElement): void {
     animation.cancel()
   }, (error: unknown) => {
     if (hideAnimations.get(mount) !== animation) return
-    console.error('Failed to animate profile heading disappearance.', error)
+    log.error(`Failed to animate profile heading disappearance. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
     finish()
     hideAnimations.delete(mount)
     animation.cancel()
@@ -118,7 +121,7 @@ function hideHeading (mount: HTMLElement): void {
 
 function refreshAfterAuthChange (): void {
   refreshProfileHeading(true).catch((error: unknown) => {
-    console.error('Failed to refresh profile heading after an authentication change.', error)
+    log.error(`Failed to refresh profile heading after an authentication change. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
   })
 }
 
@@ -152,12 +155,17 @@ export async function refreshProfileHeading (force = false): Promise<void> {
   await authReady
 
   const pageUrl = headingPageUrl()
+  const navigationKey = `${pageUrl}|${readNavigationState().view.subject ?? ''}|${readNavigationState().view.pane ?? ''}`
+  const request = navigationKey === latestNavigationKey
+    ? headingGeneration
+    : ++headingGeneration
+  latestNavigationKey = navigationKey
   const pod = await getPodContext(pageUrl)
+  if (request !== headingGeneration) return
   const mount = ensureMountPoint()
   if (!mount) return
 
   if (force) {
-    refreshRequest++
     displayedPaneKey = ''
     loadingPaneKey = ''
   }
@@ -173,6 +181,7 @@ export async function refreshProfileHeading (force = false): Promise<void> {
   })
 
   if (decision.mode === 'none') {
+    headingGeneration++
     refreshRequest++
     loadingPaneKey = ''
     displayedPaneKey = ''
@@ -187,7 +196,6 @@ export async function refreshProfileHeading (force = false): Promise<void> {
   const paneKey = `${decision.paneName}:${subjectUri}`
   if (paneKey === displayedPaneKey || paneKey === loadingPaneKey) return
 
-  const request = ++refreshRequest
   loadingPaneKey = paneKey
   let subject: NamedNode
   let profileData: ProfileDetails
@@ -199,10 +207,10 @@ export async function refreshProfileHeading (force = false): Promise<void> {
     viewerMode = isProfilePane ? await getViewerMode(subject) : 'anonymous'
     canEdit = viewerMode === 'owner'
   } catch (error) {
-    if (request === refreshRequest) loadingPaneKey = ''
+    if (request === headingGeneration) loadingPaneKey = ''
     throw error
   }
-  if (request !== refreshRequest) return
+  if (request !== headingGeneration) return
 
   const heading = (mount.querySelector(PROFILE_HEADING_TAG) ||
     document.createElement(PROFILE_HEADING_TAG)) as HTMLElement & {
@@ -236,7 +244,7 @@ export async function refreshProfileHeading (force = false): Promise<void> {
   loadingPaneKey = ''
   if (appearing) {
     await heading.updateComplete
-    if (request === refreshRequest && mount.isConnected && !mount.hidden && !hideAnimations.has(mount)) {
+    if (request === headingGeneration && mount.isConnected && !mount.hidden && !hideAnimations.has(mount)) {
       showHeading(mount)
     }
   }
@@ -261,6 +269,7 @@ export function initializeProfileHeading (getPageUrl = () => window.location.hre
         editContext?: ProfileHeadingEditContext
       }>(`#${PROFILE_HEADING_MOUNT_ID} ${PROFILE_HEADING_TAG}`)
       if (heading && event.detail.profileData) {
+        headingGeneration++
         refreshRequest++
         loadingPaneKey = ''
         heading.profileData = event.detail.profileData
@@ -271,7 +280,7 @@ export function initializeProfileHeading (getPageUrl = () => window.location.hre
       }
 
       refreshProfileHeading(true).catch((error: unknown) => {
-        console.error('Failed to refresh profile heading after saving profile information.', error)
+        log.error(`Failed to refresh profile heading after saving profile information. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
       })
     })
     profileSavedListenerRegistered = true
@@ -293,14 +302,14 @@ export function initializeProfileHeading (getPageUrl = () => window.location.hre
   if (!navigatedListenerRegistered) {
     onNavigated(() => {
       refreshProfileHeading().catch((error: unknown) => {
-        console.error('Failed to refresh profile heading.', error)
+        log.error(`Failed to refresh profile heading. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
       })
     })
     navigatedListenerRegistered = true
   }
 
   readiness.then(() => refreshProfileHeading(true)).catch((error: unknown) => {
-    console.error('Failed to refresh profile heading.', error)
+    log.error(`Failed to refresh profile heading. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
   })
   return readiness
 }
