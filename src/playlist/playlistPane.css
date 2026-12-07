@@ -1,0 +1,11 @@
+.playlist-pane__video {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    border: 0;
+}
+
+.playlist-pane__image {
+    max-width: 100%;
+    height: auto;
+}
