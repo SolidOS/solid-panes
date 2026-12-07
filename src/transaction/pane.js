@@ -362,14 +362,14 @@ export default {
                     renderCatgorySelectors()
                   })
                   .catch(function (e) {
-                    console.log('Error loading background data: ' + e)
+                    UI.log.error('Error loading background data: ' + e)
                   })
               })
               .catch(function (e) {
-                console.log('Error loading calendarYear: ' + e)
+                UI.log.error('Error loading calendarYear: ' + e)
               })
           } else {
-            console.log('Can\'t get categories, because no calendarYear')
+            UI.log.warn('Can\'t get categories, because no calendarYear')
           }
           div.appendChild(
             UI.widgets.makeDescription(

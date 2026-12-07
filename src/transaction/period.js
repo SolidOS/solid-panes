@@ -360,7 +360,7 @@ export default {
     const t = kb.findTypeURIs(subject)
     if (t['http://www.w3.org/2000/10/swap/pim/qif#Period']) {
       const needed = kb.each(subject, ns.rdfs('seeAlso'))
-      console.log('Loading before render: ' + needed.length)
+      UI.log.debug('Loading before render: ' + needed.length)
       kb.fetcher.load(needed).then(function () {
         renderPeriod()
       })

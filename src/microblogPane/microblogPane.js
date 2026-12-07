@@ -307,9 +307,9 @@ export default {
     }
     Microblog.prototype.getMyURI = function () {
       const me = authn.currentUser()
-      console.log(me)
+      UI.log.debug(me)
       const myMicroblog = kb.any(kb.sym(me), FOAF('holdsAccount'))
-      console.log('\n\n' + myMicroblog)
+      UI.log.debug('\n\n' + myMicroblog)
       return myMicroblog ? myMicroblog.uri : false
     }
     Microblog.prototype.generateNewMB = function (id, name, avatar, loc) {
@@ -589,10 +589,10 @@ export default {
                 followMe.why
               )
             }
-            console.log(that.Ifollow)
+            UI.log.debug(that.Ifollow)
             that.Ifollow = !that.Ifollow
             xfollowButton.disabled = false
-            console.log(that.Ifollow)
+            UI.log.debug(that.Ifollow)
             const followButtonLabel = that.Ifollow ? 'Unfollow ' : 'Follow '
             const doFollow = that.Ifollow ? 'now follow ' : 'no longer follow '
             xfollowButton.value = followButtonLabel + username
