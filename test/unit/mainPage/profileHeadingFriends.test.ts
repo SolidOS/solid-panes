@@ -5,7 +5,8 @@ import { ns } from 'solid-ui'
 import ProfileHeading from '../../../src/components/profile-heading/ProfileHeading'
 import { refreshProfileHeading } from '../../../src/mainPage/profileHeading'
 
-vi.mock('../../../src/utils/webIdUtils', () => ({
+vi.mock('../../../src/utils/webIdUtils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/utils/webIdUtils')>(),
   loadProfileFromURI: async (subject: ReturnType<typeof sym>) => subject
 }))
 

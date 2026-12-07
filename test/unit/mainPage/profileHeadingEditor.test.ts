@@ -11,7 +11,8 @@ import {
 
 const attachInternalsDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'attachInternals')
 
-vi.mock('../../../src/utils/webIdUtils', () => ({
+vi.mock('../../../src/utils/webIdUtils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../../src/utils/webIdUtils')>(),
   loadProfileFromURI: async (subject: ReturnType<typeof sym>) => subject
 }))
 
