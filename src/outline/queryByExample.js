@@ -27,7 +27,7 @@ function predParentOf (node) {
     } else if (n.previousElementSibling) {
       n = n.previousElementSibling
     } else {
-      console.log('Could not find predParent')
+      UI.log.warn('Could not find predParent')
       return node
     }
   }

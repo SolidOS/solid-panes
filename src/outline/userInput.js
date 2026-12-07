@@ -36,7 +36,7 @@ export function UserInput (outline) {
 
   // hq, print and trim functions
   const qp = function qp (str) {
-    console.log(str + '\n')
+    UI.log.debug(str + '\n')
   }
 
   // var tabont = UI.ns.tabont;
@@ -583,7 +583,7 @@ export function UserInput (outline) {
                       errorBody
                     ) {
                       if (!success) {
-                        console.log(
+                        UI.log.error(
                           'Error occurs while editing ' +
                             s1 +
                             '\n\n' +
@@ -593,7 +593,7 @@ export function UserInput (outline) {
                       }
                     })
                   } catch (e) {
-                    console.log(
+                    UI.log.error(
                       'Error occurs while editing ' + s1 + ':\n\t' + e
                     )
                     return
@@ -716,7 +716,7 @@ export function UserInput (outline) {
 
       // allow a pending node to be deleted if it's a backout sent by SPARQL update callback
       if (!isBackOut && selectedTd.className.indexOf(' pendingedit') !== -1) {
-        console.log(
+        UI.log.warn(
           'The node you attempted to edit has a request still pending.\n' +
             'Please wait for the request to finish (the text will turn black)\n' +
             'before editing this node again.'
@@ -740,7 +740,7 @@ export function UserInput (outline) {
               removefromview()
             } else {
               // removedTr.AJAR_statement=kb.add(s.subject,s.predicate,s.object,s.why);
-              console.log(
+              UI.log.error(
                 'Error occurs while deleting ' + s + '\n\n' + errorBody
               )
               selectedTd.className = selectedTd.className.replace(
@@ -1311,7 +1311,7 @@ export function UserInput (outline) {
                 newText += String.fromCharCode(enterEvent.charCode)
                 qp('charcodent=' + enterEvent.charCode)
                 qp('strcharcod=' + String.fromCharCode(enterEvent.charCode))
-                console.log('DEFAULT txtstr=' + newText + '\n') // hq
+                UI.log.debug('DEFAULT txtstr=' + newText + '\n') // hq
             }
           } // endif typeof(event) === object
 
@@ -1718,10 +1718,10 @@ export function UserInput (outline) {
       qp('\n**** In showMenu, menuType = ' + menuType + '\n')
       if (extraInformation) {
         for (const x in extraInformation) {
-          console.log('\t extra ' + x + ': ' + extraInformation[x] + '\n')
+          UI.log.debug('\t extra ' + x + ': ' + extraInformation[x] + '\n')
         }
       }
-      console.log('CREATED MENU\n') // hq
+      UI.log.debug('CREATED MENU\n') // hq
       menu.id = this.menuID
       menu.className = 'outlineMenu'
       // menu.addEventListener('click',false);
@@ -1770,7 +1770,7 @@ export function UserInput (outline) {
         menu.style.top = loc.top + 'px'
         menu.style.left = loc.left + 'px'
       }
-      console.log(
+      UI.log.debug(
         'menu at top=' + menu.style.top + ' left=' + menu.style.left + '\n'
       ) // hql
       // \\\\\\\hql
@@ -2018,7 +2018,7 @@ export function UserInput (outline) {
 
           const entries = results[0]
           if (entries.length === 0) {
-            console.log('cm length 0\n') // hq
+            UI.log.debug('cm length 0\n') // hq
             this.clearMenu()
             return
           }
@@ -2034,7 +2034,7 @@ export function UserInput (outline) {
           try {
             results = outline.labeller.search(inputText)
           } catch (e) {
-            console.log(
+            UI.log.error(
               'GeneralAutoComplete: debug me ' +
                 extraInformation.selectedTd.textContent +
                 '\n' +
@@ -2045,7 +2045,7 @@ export function UserInput (outline) {
           const entries = results[0] // [label, subject,priority]
           const types = results[1]
           if (entries.length === 0) {
-            console.log('cm length 0\n') // hq
+            UI.log.debug('cm length 0\n') // hq
             this.clearMenu()
             return
           }
@@ -2091,8 +2091,8 @@ export function UserInput (outline) {
 
           // extraInformatin is from above getAutoCompleteHandler
           inputText = extraInformation.inputText
-          console.log('testing searching text= ' + inputText + ' =====\n')
-          console.log('\n===start JournalTitleAutoComplete\n')
+          UI.log.debug('testing searching text= ' + inputText + ' =====\n')
+          UI.log.debug('\n===start JournalTitleAutoComplete\n')
 
           // Gets all the URI's with type Journal in the knowledge base
           const juris = store.each(undefined, rdf('type'), bibo('Journal'))
@@ -2127,9 +2127,9 @@ export function UserInput (outline) {
             }
           }
 
-          console.log('matched: ' + matchedtitle + '\n')
+          UI.log.debug('matched: ' + matchedtitle + '\n')
 
-          console.log('\\\\done showMenu\'s JTAutocomplete\n')
+          UI.log.debug('\\\\done showMenu\'s JTAutocomplete\n')
           break
         }
         case 'LimitedPredicateChoice': {
