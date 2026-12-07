@@ -131,24 +131,6 @@ export default function (context) {
 
   //  Represent an object in summary form as a content block
 
-  function appendRemoveIcon (node, subject, removeNode) {
-    const image = UI.utils.AJARImage(
-      outlineIcons.src.icon_remove_node,
-      'remove',
-      undefined,
-      dom
-    )
-    image.addEventListener('click', removeNodeIconMouseDownListener)
-    // image.setAttribute('align', 'right')  Causes icon to be moved down
-    image.node = removeNode
-    image.setAttribute('about', subject.toNT())
-    image.style.marginLeft = '5px'
-    image.style.marginRight = '10px'
-    // image.style.border='solid #777 1px';
-    node.appendChild(image)
-    return image
-  }
-
   this.appendAccessIcons = function (kb, node, obj) {
     if (obj.termType !== 'NamedNode') return
     const uris = kb.uris(obj)
@@ -951,7 +933,7 @@ export default function (context) {
     }
   }
 
-  /* global alert XPathResult sourceWidget */
+  /* global sourceWidget */
 
   this.showSource = function showSource () {
     if (typeof sourceWidget === 'undefined') return
@@ -1900,58 +1882,6 @@ export default function (context) {
     const subject = kb.sym(uri)
     this.GotoSubject(subject, true)
   }
-  let openPathRequest = 0
-
-  // Opens, one level at a time, the containers from `root` down to `target` (the last
-  // one being the container or resource itself) inside the rows of a rendered container.
-  function openPathWithin (table, root, target) {
-    const request = ++openPathRequest
-    const rootUri = root.uri
-    const targetUri = target.uri.split('#')[0]
-    if (!rootUri.endsWith('/') || !targetUri.startsWith(rootUri) || targetUri === rootUri) return
-
-    const steps = []
-    const parts = targetUri.slice(rootUri.length).split('/')
-    let uri = rootUri
-    parts.forEach((part, index) => {
-      if (!part) return
-      uri += index < parts.length - 1 ? part + '/' : part
-      steps.push(uri)
-    })
-
-    const findRow = stepUri => Array.from(table.querySelectorAll('td.obj[about]'))
-      .find(td => td.getAttribute('about') === kb.sym(stepUri).toNT())
-
-    // The rows only exist once their container has been fetched and rendered
-    const whenRow = stepUri => new Promise(resolve => {
-      const existing = findRow(stepUri)
-      if (existing) return resolve(existing)
-
-      const timer = setTimeout(() => { observer.disconnect(); resolve(null) }, 10000)
-      const observer = new MutationObserver(() => {
-        const row = findRow(stepUri)
-        if (!row && request === openPathRequest) return
-        clearTimeout(timer)
-        observer.disconnect()
-        resolve(row)
-      })
-      observer.observe(table, { childList: true, subtree: true })
-    })
-
-    ;(async () => {
-      for (const stepUri of steps) {
-        const row = await whenRow(stepUri)
-        if (!row || request !== openPathRequest) return
-        if (!row.firstChild || row.firstChild.nodeName !== 'TABLE') {
-          outlineExpand(row, kb.sym(stepUri))
-        }
-        if (stepUri === steps[steps.length - 1] && typeof row.scrollIntoView === 'function') {
-          row.scrollIntoView({ block: 'nearest' })
-        }
-      }
-    })().catch(err => UI.log.warn('outline: could not open ' + target.uri + ' inside ' + rootUri + ': ' + err))
-  }
-
   this.GotoURIinit = function (uri) {
     const subject = kb.sym(uri)
     this.GotoSubject(subject)
