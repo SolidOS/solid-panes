@@ -5,15 +5,20 @@ import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
 import styles from './EditorCard.styles.css'
 
+let nextEditorErrorId = 0
+
 @customElement('solid-panes-editor-card')
 export default class EditorCard extends WebComponent {
   static styles = styles
 
   private _editor?: CodeEditor
   private _initializing = false
+  private _lifecycle = 0
 
   @state()
   accessor _editorError = ''
+
+  private readonly _editorErrorId = `solid-panes-editor-error-${++nextEditorErrorId}`
 
   @query('.editor')
   accessor _editorMount: HTMLDivElement | null = null
@@ -41,6 +46,7 @@ export default class EditorCard extends WebComponent {
   private async _initializeEditor () {
     if (this._editor || this._initializing) return
     this._initializing = true
+    const lifecycle = this._lifecycle
     this._editorError = ''
     const editorDiv = this._editorMount
 
@@ -51,9 +57,9 @@ export default class EditorCard extends WebComponent {
 
     try {
       const { CodeEditor } = await import('solid-ui')
-      this._editor = new CodeEditor()
+      const editor = new CodeEditor()
       try {
-        await this._editor.initialize(
+        await editor.initialize(
           editorDiv,
           this.content ?? '',
           this.contentType ?? '',
@@ -67,16 +73,23 @@ export default class EditorCard extends WebComponent {
       } catch (err) {
         throw new Error(`Error initializing code editor: ${err instanceof Error ? err.message : String(err)}`)
       }
-      this._editor?.setReadOnly(true)
+      if (lifecycle !== this._lifecycle || !this.isConnected) {
+        editor.destroy()
+        return
+      }
+      this._editor = editor
+      this._editor.setReadOnly(true)
     } catch (err) {
-      this._editorError = `Unable to load the read-only editor: ${err instanceof Error ? err.message : String(err)}`
+      if (lifecycle === this._lifecycle && this.isConnected) {
+        this._editorError = `Unable to load the read-only editor: ${err instanceof Error ? err.message : String(err)}`
+      }
     } finally {
       this._initializing = false
     }
   }
 
   private retryEditor = () => {
-    void this._initializeEditor()
+    this._initializeEditor()
   }
 
   private dismissEditorError = () => {
@@ -87,7 +100,23 @@ export default class EditorCard extends WebComponent {
     await this._initializeEditor()
   }
 
+  connectedCallback () {
+    super.connectedCallback()
+    this.requestUpdate()
+  }
+
+  updated (changed: Map<string, unknown>) {
+    if ((changed.has('content') || changed.has('contentType')) && this._editor) {
+      this._editor.destroy()
+      this._editor = undefined
+      this._initializeEditor()
+    } else if (!this._editor && !this._initializing) {
+      this._initializeEditor()
+    }
+  }
+
   disconnectedCallback () {
+    this._lifecycle++
     super.disconnectedCallback()
     if (this._editor) {
       this._editor.destroy()
@@ -99,11 +128,17 @@ export default class EditorCard extends WebComponent {
 
   render () {
     return html`
-      <section class="editor-card">
+      <section
+        class="editor-card"
+        role="region"
+        aria-label=${this.accessibilityLabel ?? 'Read-only editor'}
+        aria-describedby=${this._editorError ? this._editorErrorId : ''}
+      >
         <div class="editor"></div>
         ${this._editorError
           ? html`
             <solid-ui-error-state
+              id=${this._editorErrorId}
               title="Unable to load the read-only editor"
               .message=${this._editorError}
               @close=${this.dismissEditorError}
