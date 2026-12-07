@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { graph, namedNode } from 'rdflib'
 import { RDFXMLPane } from '../../src/RDFXMLPane'
 import { n3Pane } from '../../src/n3Pane'
+import EditorCard from '../../src/components/editor-card/EditorCard'
 
 function renderPane (pane: typeof RDFXMLPane | typeof n3Pane) {
   const store = graph()
@@ -36,5 +37,17 @@ describe('RDF serialization panes', () => {
     expect(source.accessibilityLabel).toBe('Generated N3 for https://pod.example/card')
     expect(source.accessibilityDescription)
       .toBe('Generated N3 serialization. This content is read-only.')
+  })
+
+  it('associates editor initialization errors with the editor region', async () => {
+    const card = document.createElement('solid-panes-editor-card') as EditorCard & HTMLElement
+    card.accessibilityLabel = 'Generated N3 for the resource'
+    document.body.appendChild(card)
+    ;(card as EditorCard & { _editorError: string })._editorError = 'Initialization failed'
+    await card.updateComplete
+
+    const region = card.shadowRoot?.querySelector('section')
+    const error = card.shadowRoot?.querySelector('solid-ui-error-state')
+    expect(region).toHaveAttribute('aria-describedby', error?.id)
   })
 })

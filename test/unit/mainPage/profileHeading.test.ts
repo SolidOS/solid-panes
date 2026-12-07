@@ -15,8 +15,7 @@ const { getViewerModeMock, createHeadingEditDialogMock, getPodContextMock, pod }
 vi.mock('../../../src/navigation/podContext', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/navigation/podContext')>(),
   getPodContext: async (url: string) => {
-    getPodContextMock(url)
-    return pod.current
+    return getPodContextMock(url) ?? pod.current
   }
 }))
 
@@ -49,6 +48,7 @@ function podOf (owner: string | undefined, ...storages: string[]) {
 }
 
 afterEach(() => {
+  getPodContextMock.mockReset()
   document.body.replaceChildren()
   window.history.replaceState({}, '', '/')
   podOf(undefined)
@@ -94,10 +94,34 @@ describe('page-level profile heading', () => {
     Object.defineProperty(dragStart, 'dataTransfer', {
       value: { setData: (type: string, value: string) => dragData.set(type, value) }
     })
+
     name?.dispatchEvent(dragStart)
     expect(name).toHaveAttribute('draggable', 'true')
     expect(dragData.get('text/uri-list')).toBe(subject.value)
     expect(dragData.get('text/plain')).toBe(subject.value)
+  })
+
+  it('does not let a stale pod lookup replace a newer heading', async () => {
+    const first = sym('https://profile-heading.example/first/card#me')
+    const second = sym('https://profile-heading.example/second/card#me')
+    store.add(second, ns.vcard('fn'), lit('Second'), second.doc())
+    const mainContent = document.createElement('main')
+    mainContent.id = 'MainContent'
+    mainContent.append(document.createElement('solid-panes-navbar'), document.createElement('table'))
+    document.body.appendChild(mainContent)
+    let finishFirst!: (value: typeof pod.current) => void
+    getPodContextMock
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve }))
+      .mockResolvedValueOnce({ owner: second.value, storagePanes: [], viewerStorages: [] })
+
+    window.history.replaceState({ paneName: 'profile', paneUri: first.value }, '', '/')
+    const stale = refreshProfileHeading(true)
+    window.history.replaceState({ paneName: 'profile', paneUri: second.value }, '', '/')
+    await refreshProfileHeading(true)
+    finishFirst({ owner: first.value, storagePanes: [], viewerStorages: [] })
+    await stale
+
+    expect(document.querySelector('solid-panes-profile-heading')).toHaveProperty('subject', second)
   })
 
   it('opens the heading editor from Edit and announces the save to other views', async () => {
