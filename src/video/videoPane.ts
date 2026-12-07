@@ -5,6 +5,7 @@ import { icons, log } from 'solid-ui'
 import { Util } from 'rdflib'
 import './videoPane.css'
 import { resourceFilename } from '../humanReadable/previewHelpers'
+import 'solid-ui/components/error-state'
 
 export default {
   icon: icons.iconBase + 'noun_1619.svg',
@@ -48,9 +49,18 @@ export default {
       observer.disconnect()
     }
 
+    const showMediaError = (message: string) => {
+      const error = dom.createElement('solid-ui-error-state')
+      error.setAttribute('title', 'Unable to load video')
+      error.setAttribute('message', message)
+      error.addEventListener('close', () => error.remove())
+      div.appendChild(error)
+    }
+
     const handleVideoError = () => {
       if (!active) return
       cleanup()
+      showMediaError(`Unable to load video ${resourceFilename(subject.uri)}.`)
       log.warn('Unable to load video resource')
     }
 
@@ -76,6 +86,7 @@ export default {
       .catch(function (error) {
         if (!active) return
         cleanup()
+        showMediaError(`Unable to load video ${resourceFilename(subject.uri)}.`)
         log.warn('Unable to load video resource: ' + error)
       })
 
