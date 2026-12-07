@@ -1,7 +1,6 @@
 import profilePane from 'profile-pane'
 // import editProfileView from './profile/editProfile.view'
 import trustedApplications from './trustedApplications/trustedApplications.view'
-import dashboardPane from './dashboard/dashboardPane'
 import basicPreferences from './dashboard/basicPreferences'
 import issuePane from 'issue-pane'
 import contactsPane from 'contacts-pane'
@@ -35,6 +34,7 @@ import { formPane } from './form/pane'
 import { tableViewPane } from './tableViewPane.js'
 import { defaultPane } from './defaultPane'
 import uiPane from './ui/pane.js'
+import { log } from 'solid-ui'
 
 import sharingPane from './sharing/sharingPane'
 import internalPane from './internal/internalPane'
@@ -50,13 +50,12 @@ export function registerPanes (register) {
   register(profilePane) // View someone's public profile - dominates all other panes.
   const editProfileView = profilePane.editor
   if (!editProfileView) {
-    console.log('@@@ editProfileView', 'profilePane is not providing an editor pane')
+    log.warn('profilePane is not providing an editor pane')
   } else {
     register(editProfileView) // Edit my profile.
   }
 
   register(trustedApplications) // must be registered before basicPreferences
-  // register(dashboardPane)
   register(basicPreferences)
   register(issuePane)
   register(contactsPane)
