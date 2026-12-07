@@ -10,6 +10,7 @@ const closeIcon = html`<icon-lucide-x aria-hidden="true" focusable="false" style
 /* Copied from issue-pane, minor typescript adjustments */
 /* Changed modal from div to dialog element */
 let modalDialog: HTMLDialogElement | null = null
+let activeDialogCancel: (() => void) | null = null
 
 const scrollLockState = new WeakMap<Document, {
   count: number,
@@ -364,6 +365,7 @@ function openModal ({
   const dialog = ensureModalDialog(dom)
   const elements = getDialogElements(dialog)
 
+  activeDialogCancel?.()
   openDialogElement(dialog)
 
   elements.title.textContent = title || ''
@@ -379,9 +381,12 @@ function openModal ({
 
   return new Promise<DialogButtonValue>((resolve) => {
     const finish = (value: DialogButtonValue) => {
+      if (activeDialogCancel === cancel) activeDialogCancel = null
       closeModal(value)
       resolve(value)
     }
+    const cancel = () => finish(null)
+    activeDialogCancel = cancel
 
     const requestCancel = () => {
       const cancelBtn = getSharedDialogCancelButton(dialog)
@@ -468,7 +473,11 @@ function closeModal (_result: DialogButtonValue): void {
 }
 
 export function closeSharedDialog (): void {
-  closeModal(null)
+  if (activeDialogCancel) {
+    activeDialogCancel()
+  } else {
+    closeModal(null)
+  }
 }
 
 export function alertDialog (message: string, title = 'Information', dom: Document) {
