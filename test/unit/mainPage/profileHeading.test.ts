@@ -43,6 +43,15 @@ vi.mock('../../../src/utils/webIdUtils', async () => {
 import { initializeProfileHeading, placeProfileHeading, refreshProfileHeading } from '../../../src/mainPage/profileHeading'
 import { announceNavigation } from '../../../src/navigation/events'
 
+// initializeProfileHeading renders the heading itself, without returning that refresh
+function waitForHeading<T extends HTMLElement> (): Promise<T> {
+  return vi.waitFor(() => {
+    const heading = document.querySelector<T>('solid-panes-profile-heading')
+    expect(heading).not.toBeNull()
+    return heading!
+  })
+}
+
 function podOf (owner: string | undefined, ...storages: string[]) {
   pod.current = { owner, storagePanes: storages.map(value => ({ subject: { value } })), viewerStorages: [] }
 }
@@ -407,11 +416,10 @@ describe('page-level profile heading', () => {
       paneUri: subject.value
     }, '', '/')
     initializeProfileHeading()
-    await refreshProfileHeading(true)
 
-    const heading = document.querySelector('solid-panes-profile-heading') as HTMLElement & {
+    const heading = await waitForHeading<HTMLElement & {
       updateComplete: Promise<unknown>
-    }
+    }>()
     await heading.updateComplete
     expect(heading.shadowRoot?.querySelector('.role')?.textContent).toBe('Engineer')
 
@@ -467,11 +475,10 @@ describe('page-level profile heading', () => {
       paneUri: subject.value
     }, '', '/')
     initializeProfileHeading()
-    await refreshProfileHeading(true)
 
-    const heading = document.querySelector('solid-panes-profile-heading') as HTMLElement & {
+    const heading = await waitForHeading<HTMLElement & {
       updateComplete: Promise<unknown>
-    }
+    }>()
     const values = () => Array.from(
       heading.shadowRoot?.querySelectorAll('.detail-value') ?? [],
       element => element.textContent
@@ -536,12 +543,11 @@ describe('page-level profile heading', () => {
       paneUri: subject.value
     }, '', '/')
     initializeProfileHeading()
-    await refreshProfileHeading(true)
-    const heading = document.querySelector('solid-panes-profile-heading') as HTMLElement & {
+    const heading = await waitForHeading<HTMLElement & {
       profileData?: unknown
       editContext?: ProfileHeadingEditContext
       updateComplete: Promise<unknown>
-    }
+    }>()
     await heading.updateComplete
     expect(heading.shadowRoot?.textContent).toContain('old@example.com')
     const previousEditContext = heading.editContext

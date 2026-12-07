@@ -11,6 +11,7 @@ const closeIcon = html`<icon-lucide-x aria-hidden="true" focusable="false" style
 /* Changed modal from div to dialog element */
 let modalDialog: HTMLDialogElement | null = null
 let activeDialogCancel: (() => void) | null = null
+let activeDialogSession = 0
 
 const scrollLockState = new WeakMap<Document, {
   count: number,
@@ -362,6 +363,7 @@ function openModal ({
   headerAction?: DialogHeaderAction,
   dom: Document
 }) {
+  activeDialogSession++
   const dialog = ensureModalDialog(dom)
   const elements = getDialogElements(dialog)
 
@@ -642,6 +644,7 @@ export function openInputDialog (options: OpenInputDialogCustom): Promise<InputD
     ],
     dom: options.dom
   })
+  const inputDialogSession = activeDialogSession
 
   const scheduleOpenCallback = options.dom.defaultView?.requestAnimationFrame
     ? (callback: () => void) => options.dom.defaultView?.requestAnimationFrame(() => callback())
@@ -659,8 +662,10 @@ export function openInputDialog (options: OpenInputDialogCustom): Promise<InputD
       return collectFormValues(options.form)
     })
     .finally(() => {
-      elements.buttons.hidden = false
-      updateSavingUI(dialog, submitLabel, false)
+      if (inputDialogSession === activeDialogSession) {
+        elements.buttons.hidden = false
+        updateSavingUI(dialog, submitLabel, false)
+      }
       options.form.removeEventListener('submit', handleSubmit)
     })
 }
