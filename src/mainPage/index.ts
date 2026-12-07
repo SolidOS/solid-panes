@@ -38,8 +38,16 @@ function ensureMainContent () {
     main.id = 'MainContent'
     main.setAttribute('role', 'main')
     main.setAttribute('tabindex', '-1')
-    main.setAttribute('aria-live', 'polite')
     document.body.appendChild(main)
+  }
+  if (!document.getElementById('MainContentStatus')) {
+    const status = document.createElement('div')
+    status.id = 'MainContentStatus'
+    status.className = 'sr-only'
+    status.setAttribute('role', 'status')
+    status.setAttribute('aria-live', 'polite')
+    status.setAttribute('aria-atomic', 'true')
+    document.body.appendChild(status)
   }
   return main
 }
