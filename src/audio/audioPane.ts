@@ -1,28 +1,41 @@
 /*   Single audio play Pane
  **
  */
-import * as UI from 'solid-ui'
-import * as $rdf from 'rdflib'
-const ns = UI.ns
+import { icons, log, ns } from 'solid-ui'
+import { Util, Node } from 'rdflib'
+import type { NamedNode } from 'rdflib'
+import type { DataBrowserContext } from 'pane-registry'
+import 'solid-ui/components/error-state'
 
-export default {
-  icon: UI.icons.iconBase + 'noun_534313.svg',
+function isNamedNode (node: Node | null | undefined): node is NamedNode {
+  return node?.termType === 'NamedNode'
+}
+
+type AudioPane = {
+  icon: string
+  name: string
+  label: (subject: NamedNode, context: DataBrowserContext) => string | null
+  render: (subject: NamedNode, context: DataBrowserContext) => HTMLDivElement
+}
+
+const audioPane: AudioPane = {
+  icon: icons.iconBase + 'noun_534313.svg',
 
   name: 'audio',
 
   // Does the subject deserve an audio play pane?
-  label: function (subject, context) {
+  label: function (subject: NamedNode, context: DataBrowserContext) {
     const kb = context.session.store
     const typeURIs = kb.findTypeURIs(subject)
 
-    const prefix = $rdf.Util.mediaTypeClass('audio/*').uri.split('*')[0]
+    const prefix = Util.mediaTypeClass('audio/*').uri.split('*')[0]
     for (const t in typeURIs) {
       if (t.startsWith(prefix)) return 'Play audio'
     }
     return null
   },
 
-  render: function (subject, context) {
+  render: function (subject: NamedNode, context: DataBrowserContext) {
     const kb = context.session.store
     const dom = context.dom
     const options = {
@@ -31,8 +44,10 @@ export default {
       chainAlbums: true,
       loop: false
     }
+    let active = true
+    const objectURLs = new Set<string>()
 
-    const removeExtension = function (str) {
+    const removeExtension = function (str: string) {
       const dot = str.lastIndexOf('.')
       if (dot < 0) return str // if any
       const slash = str.lastIndexOf('/')
@@ -43,10 +58,11 @@ export default {
     // True if there is another file like song.mp3 when this is "song 1.mp3"
     // or this is song.m4a
     //
-    const looksRedundant = function (x) {
-      const folder = kb.any(undefined, ns.ldp('contains'), x)
+    const looksRedundant = function (x: NamedNode) {
+      const containingFolder = kb.any(undefined, ns.ldp('contains'), x)
+      const folder = isNamedNode(containingFolder) ? containingFolder : null
       if (!folder) return false
-      const contents = kb.each(folder, ns.ldp('contains'))
+      const contents = kb.each(folder, ns.ldp('contains')).filter(isNamedNode)
       if (contents.length < 2) return false
       const thisName = x.uri
       for (let k = 0; k < contents.length; k++) {
@@ -70,7 +86,7 @@ export default {
 
     // Alternative methods could include:
     // Accesing metadata in the audio contol, or paring the audio file
-    const guessNames = function (x) {
+    const guessNames = function (x: NamedNode) {
       const a = x.uri.split('/').slice(-3) // Hope artist, album, track
       const decode = function (str) {
         try {
@@ -84,16 +100,15 @@ export default {
       trackRow.textContent = decode(removeExtension(a[2]))
     }
 
-    const moveOn = function (current, level) {
+    const moveOn = function (current: NamedNode, level = 0): Promise<NamedNode | null> {
       return new Promise(function (resolve) {
-        level = level || 0
         if (!options.chain) return resolve(null)
         // Ideally navigate graph else cheat with URI munging:
-        const folder =
-          kb.any(undefined, ns.ldp('contains'), current) || current.dir()
+        const containingFolder = kb.any(undefined, ns.ldp('contains'), current)
+        const folder = isNamedNode(containingFolder) ? containingFolder : current.dir()
         if (!folder) return resolve(null)
         kb.fetcher.load(folder).then(function (_xhr) {
-          const contents = kb.each(folder, ns.ldp('contains')) // @@ load if not loaded
+          const contents = kb.each(folder, ns.ldp('contains')).filter(isNamedNode) // @@ load if not loaded
           // if (contents.length < 2) return resolve(null)   NO might move on from 1-track album
           let j
           contents.sort() // sort by URI which hopefully will get tracks in order
@@ -112,10 +127,10 @@ export default {
                   moveOn(folder, level + 1).then(function (folder2) {
                     if (folder2) {
                       kb.fetcher.load(folder2).then(function (_xhr) {
-                        const contents = kb.each(folder2, ns.ldp('contains'))
+                        const contents = kb.each(folder2, ns.ldp('contains')).filter(isNamedNode)
                         if (contents.length === 0) return resolve(null)
                         contents.sort()
-                        console.log('New Album: ' + folder2)
+                        log.info('New Album: ' + folder2)
                         return resolve(contents[0]) // Start off new album
                       })
                     }
@@ -129,23 +144,27 @@ export default {
         })
       })
     }
-    const endedListener = function (event) {
-      const current = kb.sym(event.target.getAttribute('src'))
+    const endedListener = function (event: Event) {
+      const audio = event.target
+      if (!(audio instanceof HTMLAudioElement)) return
+      const currentUri = audio.dataset.sourceUri
+      if (!currentUri) return
+      const current = kb.sym(currentUri)
       if (!options.chain) return
-      const tryNext = function (cur) {
+      const tryNext = function (cur: NamedNode) {
         const current = cur
         moveOn(current).then(function (next) {
           if (!next) {
-            console.log('No successor to ' + current)
+            log.info('No successor to ' + current)
             return
           }
           if (!looksRedundant(next)) {
-            console.log('Moving on to ' + next)
+            log.info('Moving on to ' + next)
             guessNames(next)
             controlRow.appendChild(audioControl(next, true)) // Force autoplay
-            controlRow.removeChild(event.target)
+            controlRow.removeChild(audio)
           } else {
-            console.log('Ignoring redundant ' + next)
+            log.info('Ignoring redundant ' + next)
             tryNext(next)
           }
         })
@@ -153,19 +172,34 @@ export default {
       tryNext(current)
     }
 
-    const audioControl = function (song, autoplay) {
+    const showAudioError = function (error: unknown) {
+      if (div.querySelector('solid-ui-error-state')) return
+      const errorState = dom.createElement('solid-ui-error-state')
+      errorState.setAttribute('title', 'Unable to load audio')
+      errorState.setAttribute('message', 'Unable to load the audio resource.')
+      errorState.addEventListener('close', () => errorState.remove())
+      div.appendChild(errorState)
+      log.warn('Unable to load audio resource: ' + error)
+    }
+
+    const audioControl = function (song: NamedNode, autoplay: boolean) {
       const audio = dom.createElement('audio')
       audio.setAttribute('controls', 'yes')
       audio.setAttribute('aria-label', `Audio preview of ${removeExtension(song.uri.split('/').pop() || song.uri)}`)
+      audio.dataset.sourceUri = song.uri
+      audio.addEventListener('error', () => showAudioError('media playback error'))
       // get audio with authenticated fetch
       kb.fetcher._fetch(song.uri)
         .then(function (response) {
           return response.blob()
         })
         .then(function (myBlob) {
+          if (!active || !div.isConnected) return
           const objectURL = URL.createObjectURL(myBlob)
+          objectURLs.add(objectURL)
           audio.setAttribute('src', objectURL) // w640 h480 //
         })
+        .catch(showAudioError)
 
       if (autoplay) {
         audio.setAttribute('autoplay', 'autoplay') // Make this a personal preference
@@ -175,6 +209,16 @@ export default {
     }
 
     const div = dom.createElement('div')
+    const observer = new MutationObserver(() => {
+      if (!div.isConnected) {
+        active = false
+        objectURLs.forEach(objectURL => URL.revokeObjectURL(objectURL))
+        objectURLs.clear()
+        observer.disconnect()
+      }
+    })
+    const observationRoot = dom.body ?? dom.documentElement
+    if (observationRoot) observer.observe(observationRoot, { childList: true, subtree: true })
     const table = div.appendChild(dom.createElement('table'))
     const labelStyle = 'padding: 0.3em; color:white; background-color: black;'
     const artistRow = table.appendChild(dom.createElement('tr'))
@@ -187,12 +231,15 @@ export default {
     guessNames(subject)
     controlRow.appendChild(audioControl(subject, options.autoplay))
 
-    if (!kb.holds(undefined, ns.ldp('contains'), subject) && subject.dir()) {
-      kb.fetcher.load(subject.dir()) // Prefetch enclosing @@ or playlist
+    const parent = subject.dir()
+    if (!kb.holds(undefined, ns.ldp('contains'), subject) && parent) {
+      kb.fetcher.load(parent) // Prefetch enclosing @@ or playlist
     }
 
     return div
   }
 }
+
+export default audioPane
 
 // ends
