@@ -26,6 +26,15 @@ export function createOutlineDomHelpers ({
   viewAsBoringDefault,
   removeNodeIconMouseDownListener
 }) {
+  function addKeyboardActivation (element: HTMLElement, listener: EventListener): void {
+    element.addEventListener('keydown', event => {
+      const keyboardEvent = event as KeyboardEvent
+      if (keyboardEvent.key !== 'Enter' && keyboardEvent.key !== ' ') return
+      keyboardEvent.preventDefault()
+      listener(event)
+    })
+  }
+
   function appendRemoveIcon (node, subject, removeNode) {
     const image = utils.AJARImage(
       outlineIcons.src.icon_remove_node,
@@ -34,6 +43,10 @@ export function createOutlineDomHelpers ({
       dom
     )
     image.addEventListener('click', removeNodeIconMouseDownListener)
+    addKeyboardActivation(image, removeNodeIconMouseDownListener)
+    image.setAttribute('role', 'button')
+    image.setAttribute('tabindex', '0')
+    image.setAttribute('aria-label', 'Remove')
     image.node = removeNode
     image.setAttribute('about', subject.toNT())
     image.style.marginLeft = '5px'
@@ -134,6 +147,11 @@ export function createOutlineDomHelpers ({
           dom
         )
       ).addEventListener('click', expandMouseDownListener)
+      const expandIcon = objectDiv.firstChild as HTMLElement
+      expandIcon.setAttribute('role', 'button')
+      expandIcon.setAttribute('tabindex', '0')
+      expandIcon.setAttribute('aria-label', 'Expand')
+      addKeyboardActivation(expandIcon, expandMouseDownListener)
     }
     objectDiv.setAttribute('class', theClass)
     if (kb.whether(obj, UI.ns.rdf('type'), UI.ns.link('Request'))) {
