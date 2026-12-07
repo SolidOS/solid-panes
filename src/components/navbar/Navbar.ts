@@ -1,5 +1,5 @@
 import { customElement, WebComponent } from 'solid-ui'
-import { html, TemplateResult } from 'lit'
+import { html, nothing, TemplateResult } from 'lit'
 import { property } from 'lit/decorators.js'
 
 import 'solid-ui/components/account'
@@ -42,6 +42,7 @@ export default class Navbar extends WebComponent {
         <button
           type="button"
           class=${menuItem.selected ? 'selected' : ''}
+          aria-current=${menuItem.selected ? 'page' : nothing}
           @click=${() => this.selectItem(menuItem)}
           title=${typeof menuItem.label === 'string' ? menuItem.label : ''}
         >
