@@ -140,6 +140,10 @@ export function createNavigationController (deps: NavigationDeps): NavigationCon
       if (request !== latest) return
 
       outliner.GotoSubject(subject, true, pane ?? undefined, true, undefined, undefined, folderView ? { source, folderView } : { source })
+      const status = document.getElementById('MainContentStatus')
+      if (status) {
+        status.textContent = `Opening ${pane?.name ?? 'content'}`
+      }
 
       if (source !== 'accountMenu') {
         const { view } = readNavigationState()
