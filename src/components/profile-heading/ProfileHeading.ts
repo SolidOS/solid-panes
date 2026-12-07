@@ -1,6 +1,6 @@
 import { authn, store } from 'solid-logic'
 import type { NamedNode, Node } from 'rdflib'
-import { customElement, WebComponent, widgets } from 'solid-ui'
+import { customElement, WebComponent, widgets, log } from 'solid-ui'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { property, state } from 'lit/decorators.js'
 import { createHeadingEditDialog } from './editor/sections/heading/HeadingEditDialog'
@@ -189,7 +189,7 @@ export default class ProfileHeading extends WebComponent {
         await context.onSaved()
       }
     ).catch((error: unknown) => {
-      console.error('Failed to edit profile heading.', error)
+      log.error(`Failed to edit profile heading. ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
     })
   }
 
