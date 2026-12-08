@@ -76,9 +76,14 @@ describe('schedule setup navigation', () => {
     await vi.waitFor(() => expect(pane.querySelectorAll('[role="tab"]')).toHaveLength(3))
 
     pane.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')?.click()
-    const doneButton = pane.querySelectorAll<HTMLElement>('solid-ui-button')[1]
+    const doneButton = Array.from(
+      pane.querySelectorAll<HTMLElement>('solid-ui-button')
+    ).find(button => button.textContent?.includes('Go to poll'))
     expect(doneButton).not.toBeNull()
     doneButton?.click()
-    expect(pane.textContent).toContain('Add an event title before opening the poll.')
+    expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
+      'message',
+      'Add an event title before opening the poll.'
+    )
   })
 })
