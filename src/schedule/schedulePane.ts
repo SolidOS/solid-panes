@@ -5,6 +5,9 @@
 /* global alert */
 
 import 'solid-ui/components/button'
+import '~icons/lucide/mail'
+import '~icons/lucide/pencil'
+import '~icons/lucide/refresh-cw'
 import { authn } from 'solid-logic'
 import { icons, ns, widgets, login, log, matrix, utils } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
@@ -959,10 +962,11 @@ export const schedulePane = {
       emailButton.setAttribute('type', 'button')
       emailButton.setAttribute('aria-label', 'Email invitations')
       emailButton.setAttribute('title', 'Email invitations')
-      const emailIcon = emailButton.appendChild(dom.createElement('img'))
+      const emailIcon = emailButton.appendChild(
+        dom.createElement('icon-lucide-mail')
+      )
       emailIcon.setAttribute('slot', 'icon')
-      emailIcon.setAttribute('src', icons.iconBase + 'noun_480183.svg') // noun_480183.svg
-      emailIcon.classList.add('schedule-pane__button-icon')
+      emailIcon.setAttribute('aria-hidden', 'true')
       emailButton.addEventListener(
         'click',
         function (_e) {
@@ -1121,10 +1125,9 @@ export const schedulePane = {
         refreshButton.setAttribute('type', 'button')
         refreshButton.setAttribute('aria-label', 'Refresh responses')
         refreshButton.setAttribute('title', 'Refresh responses')
-        const refreshIcon = dom.createElement('img')
-        refreshIcon.setAttribute('src', icons.iconBase + 'noun_479395.svg')
+        const refreshIcon = dom.createElement('icon-lucide-refresh-cw')
         refreshIcon.setAttribute('slot', 'icon')
-        refreshIcon.classList.add('schedule-pane__button-icon')
+        refreshIcon.setAttribute('aria-hidden', 'true')
         refreshButton.appendChild(refreshIcon)
         refreshButton.addEventListener(
           'click',
@@ -1262,10 +1265,9 @@ export const schedulePane = {
         editButton.setAttribute('type', 'button')
         editButton.setAttribute('aria-label', 'Edit poll')
         editButton.setAttribute('title', 'Edit poll')
-        const editIcon = dom.createElement('img')
-        editIcon.setAttribute('src', icons.iconBase + 'noun_344563.svg')
+        const editIcon = dom.createElement('icon-lucide-pencil')
         editIcon.setAttribute('slot', 'icon')
-        editIcon.classList.add('schedule-pane__button-icon')
+        editIcon.setAttribute('aria-hidden', 'true')
         editButton.appendChild(editIcon)
         editButton.addEventListener(
           'click',
