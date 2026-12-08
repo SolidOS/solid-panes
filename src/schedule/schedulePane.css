@@ -10,11 +10,46 @@
   height: var(--icon-sm, 1.8rem);
 }
 
-.schedule-pane__progress {
+.schedule-pane__tabs {
+  display: flex;
   margin: 0 0 16px;
-  color: var(--solid-ui-color-gray-600, #4A5565);
-  font-size: var(--solid-ui-font-size-sm, 0.875rem);
-  font-weight: 600;
+  border: 1px solid var(--solid-ui-color-gray-300, #d1d5dc);
+  border-radius: 5px;
+  background: var(--solid-ui-color-white, #fff);
+  overflow-x: auto;
+  transition: box-shadow 0.2s ease;
+}
+
+.schedule-pane__tabs:hover {
+  box-shadow: 0 8px 10px rgba(124, 77, 255, 0.1);
+}
+
+.schedule-pane__tab {
+  flex: 0 0 auto;
+  padding: 10px 25px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.schedule-pane__tab[aria-selected='true'],
+.schedule-pane__tab:hover,
+.schedule-pane__tab:active,
+.schedule-pane__tab:focus {
+  border-bottom-color: var(--solid-ui-color-primary, #7c4dff);
+  color: var(--solid-ui-color-primary, #7c4dff);
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.schedule-pane__tab:focus-visible {
+  outline: 2px solid var(--solid-ui-color-primary, #7c4dff);
+  outline-offset: -3px;
 }
 
 .schedule-pane__nav {

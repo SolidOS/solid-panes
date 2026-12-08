@@ -644,6 +644,7 @@ export const schedulePane = {
       let currentSlide = 0
       let gotDoneButton = false
       const stepLabels = ['Event details', 'Time proposals', 'Invitees']
+      const wizardPanelId = 'schedule-pane-wizard-panel-' + Date.now()
 
       const hasFormControls = function (container) {
         return !!container.querySelector('input, select, textarea, button')
@@ -770,72 +771,77 @@ export const schedulePane = {
         }
 
         const refresh = function () {
-          const progress = dom.createElement('p')
-          progress.classList.add('schedule-pane__progress')
-          progress.setAttribute('role', 'status')
-          progress.textContent =
-            'Step ' +
-            (currentSlide + 1) +
-            ' of ' +
-            slides.length +
-            ': ' +
-            stepLabels[currentSlide]
-          clearElement(naviMain)
-          naviMain.appendChild(progress)
-          naviMain.appendChild(slides[currentSlide])
+          clearElement(panel)
+          panel.appendChild(slides[currentSlide])
+          panel.setAttribute('aria-labelledby', tabs[currentSlide].id)
 
-          if (currentSlide === 0) {
-            b1.setAttribute('disabled', '')
-          } else {
-            b1.removeAttribute('disabled')
-          }
+          tabs.forEach((tab, index) => {
+            const selected = index === currentSlide
+            tab.setAttribute('aria-selected', String(selected))
+            tab.tabIndex = selected ? 0 : -1
+          })
+
           if (currentSlide === slides.length - 1) {
-            b2.setAttribute('disabled', '')
             if (!gotDoneButton) {
               // Only expose at last slide seen
               naviCenter.appendChild(emailButton) // could also check data shape
               naviCenter.appendChild(doneButton) // could also check data shape
               gotDoneButton = true
             }
-          } else {
-            b2.removeAttribute('disabled')
           }
         }
-        const b1 = clearElement(naviLeft).appendChild(
-          dom.createElement('solid-ui-button')
-        )
-        b1.setAttribute('variant', 'secondary')
-        b1.textContent = 'Back'
-        b1.setAttribute('type', 'button')
-        b1.setAttribute('aria-label', 'Go back to the previous step')
-        b1.addEventListener(
-          'click',
-          function (_e) {
-            if (currentSlide > 0) {
-              currentSlide -= 1
+        const tabs = stepLabels.map((label, index) => {
+          const tab = dom.createElement('button')
+          tab.id = wizardPanelId + '-tab-' + index
+          tab.setAttribute('type', 'button')
+          tab.setAttribute('role', 'tab')
+          tab.setAttribute('aria-selected', 'false')
+          tab.setAttribute('aria-controls', wizardPanelId)
+          tab.textContent = label
+          tab.classList.add('schedule-pane__tab')
+          tab.addEventListener('click', function () {
+            currentSlide = index
+            refresh()
+          })
+          tab.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              currentSlide = index
               refresh()
+              tab.focus()
+              return
             }
-          },
-          false
-        )
-
-        const b2 = clearElement(naviRight).appendChild(
-          dom.createElement('solid-ui-button')
-        )
-        b2.setAttribute('variant', 'primary')
-        b2.textContent = 'Continue'
-        b2.setAttribute('type', 'button')
-        b2.setAttribute('aria-label', 'Continue to the next step')
-        b2.addEventListener(
-          'click',
-          function (_e) {
-            if (currentSlide < slides.length - 1) {
-              currentSlide += 1
-              refresh()
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+              return
             }
-          },
-          false
-        )
+            event.preventDefault()
+            const direction = event.key === 'ArrowLeft' || event.key === 'Home' ? -1 : 1
+            const nextIndex =
+              event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? tabs.length - 1
+                  : (index + direction + tabs.length) % tabs.length
+            tabs[nextIndex].focus()
+          })
+          return tab
+        })
+        const tabList = dom.createElement('nav')
+        tabList.classList.add('schedule-pane__tabs')
+        tabList.setAttribute('role', 'tablist')
+        tabList.setAttribute('aria-label', 'Schedule setup')
+        tabs.forEach(tab => tabList.appendChild(tab))
+        const panel = dom.createElement('div')
+        panel.id = wizardPanelId
+        panel.setAttribute('role', 'tabpanel')
+        panel.setAttribute('tabindex', '0')
+        panel.classList.add('schedule-pane__wizard-panel')
+        clearElement(naviMain)
+        naviMain.appendChild(tabList)
+        naviMain.appendChild(panel)
+        clearElement(naviLeft)
+        clearElement(naviCenter)
+        clearElement(naviRight)
 
         refresh()
       } else {
@@ -900,10 +906,32 @@ export const schedulePane = {
         st(subject, ns.sched('results'), resultsDoc, detailsDoc)
       ) // @@ also link in results
 
+      const validatePoll = function (): string | null {
+        if (!(kb.anyValue(subject, ns.cal('summary')) || '').trim()) {
+          return 'Add an event title before opening the poll.'
+        }
+        const options = kb.each(subject, ns.sched('option'))
+        const distinctOptions = new Set(
+          options.map(option => option.value)
+        )
+        if (distinctOptions.size < 2) {
+          return 'Add at least two different time proposals before opening the poll.'
+        }
+        if (kb.each(subject, ns.sched('invitee')).length < 1) {
+          return 'Add at least one invitee before opening the poll.'
+        }
+        return null
+      }
+
       doneButton.textContent = 'Go to poll'
       doneButton.addEventListener(
         'click',
         function (_e) {
+          const validationError = validatePoll()
+          if (validationError) {
+            complainIfBad(false, validationError)
+            return
+          }
           if (kb.any(subject, ns.sched('ready'))) {
             // already done
             getResults()
