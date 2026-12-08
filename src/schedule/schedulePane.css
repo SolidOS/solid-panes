@@ -5,16 +5,16 @@
   min-height: 13rem;
 }
 
-.schedule-pane__button {
-  background-color: #eef;
-  padding: var(--spacing-xs, 0.5rem);
-  border: .5rem solid white;
-  font-size: 100%;
-}
-
 .schedule-pane__button-icon {
   width: var(--icon-sm, 1.8rem);
   height: var(--icon-sm, 1.8rem);
+}
+
+.schedule-pane__progress {
+  margin: 0 0 16px;
+  color: var(--solid-ui-color-gray-600, #4A5565);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  font-weight: 600;
 }
 
 .schedule-pane__nav {
@@ -174,11 +174,6 @@ div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__fi
   min-height: 5.5rem;
 }
 
-div.schedule-pane[data-layout='mobile'] .schedule-pane__button {
-  padding: 0.4rem;
-  border-width: 0.2rem;
-}
-
 div.schedule-pane[data-layout='mobile'] .schedule-pane__button-icon {
   width: 1.35rem;
   height: 1.35rem;
@@ -272,11 +267,6 @@ div.schedule-pane[data-layout='mobile'] .schedule-pane__cell {
     font-size: var(--font-size-sm, 0.875rem);
     padding: 0.35rem 0.45rem;
     min-height: 5.5rem;
-  }
-
-  .schedule-pane__button {
-    padding: 0.4rem;
-    border-width: 0.2rem;
   }
 
   .schedule-pane__button-icon {
