@@ -1,0 +1,127 @@
+/* Trusted applications pane, also shown in Preferences. Design: SolidOS/solid-panes#710 */
+
+/* Rules are scoped under the pane's class so they win over the shared
+   .results, .textinput and .controlButton styles */
+
+.trusted-applications-pane {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+  border-radius: 5px;
+  background: var(--solid-ui-color-white, #ffffff);
+}
+
+.trusted-applications-pane .trusted-apps-layout {
+  width: 100%;
+}
+
+.trusted-applications-pane .trusted-apps-status {
+  padding: 0;
+}
+
+.trusted-applications-pane .trusted-apps-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.trusted-applications-pane .trusted-apps-info {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-secondary, #4a5565);
+  cursor: help;
+}
+
+.trusted-applications-pane .trusted-apps-description {
+  margin: 0 0 16px;
+  color: var(--color-text-secondary, #4a5565);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.trusted-applications-pane .trusted-apps-hint {
+  margin: 12px 0 0;
+}
+
+.trusted-applications-pane icon-lucide-info,
+.trusted-applications-pane icon-lucide-trash-2 {
+  width: 16px;
+  height: 16px;
+}
+
+/* The table: one column per access mode */
+.trusted-applications-pane .trusted-apps-table {
+  width: 100%;
+  border: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+  border-bottom: none;
+  border-radius: 5px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.trusted-applications-pane .trusted-apps-table th,
+.trusted-applications-pane .trusted-apps-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+  vertical-align: middle;
+}
+
+.trusted-applications-pane .trusted-apps-table th {
+  background: color-mix(in srgb, var(--solid-ui-color-primary, #7c4dff) 10%, #ffffff);
+  font-weight: 500;
+  text-align: left;
+}
+
+.trusted-applications-pane .trusted-apps-table .trusted-apps-url {
+  min-width: 240px;
+  border-right: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+}
+
+.trusted-applications-pane .trusted-apps-url-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.trusted-applications-pane .trusted-apps-mode {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--solid-ui-color-orange-500, #f97316);
+  cursor: pointer;
+}
+
+.trusted-applications-pane .trusted-apps-actions {
+  text-align: right;
+}
+
+.trusted-applications-pane .trusted-apps-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--solid-ui-color-gray-400, #9ca3af);
+  cursor: pointer;
+}
+
+.trusted-applications-pane .trusted-apps-remove:hover,
+.trusted-applications-pane .trusted-apps-remove:focus-visible {
+  background: var(--solid-ui-color-red-50, #fef2f2);
+  color: var(--solid-ui-color-red-600, #dc2626);
+}
