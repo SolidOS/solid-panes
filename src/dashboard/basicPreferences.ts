@@ -123,7 +123,18 @@ function styleForm (form: HTMLElement, dom: HTMLDocument): void {
     label.querySelectorAll('a').forEach(link => link.setAttribute('style', 'color: inherit; text-decoration: none;'))
     label.appendChild(infoIcon(dom, 'Power users and developers are offered extra views of their data. This is private, and stored in your preferences file.'))
   })
-  form.querySelectorAll('select').forEach(select => select.setAttribute('style', styles.select))
+  form.querySelectorAll('select').forEach(select => {
+    select.setAttribute('style', styles.select)
+    // Roles are independent, so solid-ui renders a list box: show every role without scrolling
+    if (select.multiple) {
+      select.size = select.options.length
+      select.setAttribute('style', styles.select + ' min-height: 0;')
+      const hint = dom.createElement('p')
+      hint.setAttribute('style', styles.description + ' margin: 8px 0 0;')
+      hint.textContent = 'You can choose more than one role. To select or clear a role without changing the others, hold Ctrl (Cmd on a Mac) as you click.'
+      select.insertAdjacentElement('afterend', hint)
+    }
+  })
 }
 
 export default basicPreferencesPane

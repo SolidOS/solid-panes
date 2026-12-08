@@ -9,4 +9,4 @@
       ui:parts ( :categorizeUser ).
 
 :categorizeUser a ui:Classifier;
-      ui:label "Role"; ui:property rdf:type ; ui:category solid:User.
+      ui:label "Roles"; ui:property rdf:type ; ui:category solid:User.
