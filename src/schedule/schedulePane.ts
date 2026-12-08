@@ -5,6 +5,7 @@
 /* global alert */
 
 import 'solid-ui/components/button'
+import 'solid-ui/components/error-state'
 import '~icons/lucide/mail'
 import '~icons/lucide/pencil'
 import '~icons/lucide/refresh-cw'
@@ -110,8 +111,10 @@ export const schedulePane = {
 
       // ////////////////////// Accesss control
 
-      // Two constiations of ACL for this app, public read and public read/write
-      // In all cases owner has read write control
+      // The details document is readable by authenticated Solid agents, while
+      // the results document is readable and writable by authenticated agents.
+      // The creator retains read, write, and control access to both documents.
+      // Invitee email addresses do not create individual ACL grants.
 
       const genACLtext = function (docURI: string, aclURI: string, allWrite: boolean) {
         const g = graph()
@@ -422,7 +425,11 @@ export const schedulePane = {
 
     const complainIfBad = function (ok, message) {
       if (!ok) {
-        div.appendChild(widgets.errorMessageBlock(dom, message, 'pink'))
+        const errorState = dom.createElement('solid-ui-error-state')
+        errorState.setAttribute('title', 'Schedule error')
+        errorState.setAttribute('message', String(message || 'The schedule could not be updated.'))
+        errorState.addEventListener('close', () => errorState.remove())
+        div.appendChild(errorState)
       }
     }
 
@@ -914,14 +921,32 @@ export const schedulePane = {
           return 'Add an event title before opening the poll.'
         }
         const options = kb.each(subject, ns.sched('option'))
+        const proposalTimes = options.map(option =>
+          kb.any(option as NamedNode, ns.cal('dtstart'))
+        )
+        if (proposalTimes.some(time => !time || !time.value || Number.isNaN(Date.parse(time.value)))) {
+          return 'Add valid dates or times for every proposal before opening the poll.'
+        }
         const distinctOptions = new Set(
-          options.map(option => option.value)
+          proposalTimes.map(time => time?.value)
         )
         if (distinctOptions.size < 2) {
           return 'Add at least two different time proposals before opening the poll.'
         }
-        if (kb.each(subject, ns.sched('invitee')).length < 1) {
-          return 'Add at least one invitee before opening the poll.'
+        const inviteeEmails = kb.each(subject, ns.sched('invitee')).map(invitee =>
+          kb.any(invitee as NamedNode, ns.foaf('mbox'))?.value.trim()
+        )
+        if (inviteeEmails.length < 1 || inviteeEmails.some(email => !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
+          return 'Add at least one valid invitee email before opening the poll.'
+        }
+        if (new Set(inviteeEmails).size !== inviteeEmails.length) {
+          return 'Remove duplicate invitee emails before opening the poll.'
+        }
+        if (Array.from(document.querySelectorAll('input, select, textarea')).some(control =>
+          (control as HTMLInputElement).disabled &&
+          (control as HTMLElement).closest('.schedule-pane') !== null
+        )) {
+          return 'Wait for the current form changes to finish saving before opening the poll.'
         }
         return null
       }

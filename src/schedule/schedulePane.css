@@ -103,6 +103,26 @@
   box-sizing: border-box;
 }
 
+.schedule-pane__table .schedule-pane__panel .formFieldValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.schedule-pane__table .schedule-pane__panel .formFieldValue > input,
+.schedule-pane__table .schedule-pane__panel .formFieldValue > select,
+.schedule-pane__table .schedule-pane__panel .formFieldValue > textarea {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.schedule-pane__table .schedule-pane__panel .formFieldValue > [data-testid='deleteButtonWithCheck'] {
+  flex: 0 0 auto;
+  float: none !important;
+  margin-left: auto;
+}
+
 @media (max-width: 1024px) {
   .schedule-pane__table .schedule-pane__main-cell {
     padding-left: 0.5rem;
