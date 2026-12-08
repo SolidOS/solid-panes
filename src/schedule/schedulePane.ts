@@ -4,16 +4,14 @@
  */
 /* global alert */
 
-import * as UI from 'solid-ui'
+import 'solid-ui/components/button'
 import { authn } from 'solid-logic'
-import * as $rdf from 'rdflib'
+import { icons, ns, widgets, login, log, matrix, utils } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
-import type { NamedNode, Node as RdflibNode, Statement, Variable } from 'rdflib'
+import { graph, literal, parse, serialize, Query, st, sym, variable, type NamedNode, type Node as RdfNode, type Statement, type Variable } from 'rdflib'
 import formText from './formsForSchedule.ttl'
 import './schedulePane.css'
 import '../styles/utilities.css'
-
-const ns = UI.ns
 
 // @@ Give other combos too-- see schedule ontology
 const possibleAvailabilities = [
@@ -39,9 +37,9 @@ type MintOptions = {
 }
 
 type MatrixOptionsLike = {
-  set_x: RdflibNode[]
-  set_y: RdflibNode[]
-  cellFunction?: (cell: HTMLElement, x: RdflibNode, y: RdflibNode, value: NamedNode | null) => string
+  set_x: RdfNode[]
+  set_y: RdfNode[]
+  cellFunction?: (cell: HTMLElement, x: RdfNode, y: RdfNode, value: NamedNode | null) => string
 }
 
 type ResponseQueryVars = {
@@ -64,7 +62,7 @@ function runNextAgendaItem (agenda: AgendaTask[]): void {
 }
 
 export const schedulePane = {
-  icon: UI.icons.iconBase + 'noun_346777.svg', // @@ better?
+  icon: icons.iconBase + 'noun_346777.svg', // @@ better?
 
   name: 'schedule',
 
@@ -85,13 +83,12 @@ export const schedulePane = {
 
   mintNew: function (context: DataBrowserContext, options: MintOptions) {
     return new Promise<MintOptions>(function (resolve, reject) {
-      const ns = UI.ns
       const kb = context.session.store
       const agenda: AgendaTask[] = []
       let settled = false
       let newBase = options.newBase
       const thisInstance =
-        options.useExisting || $rdf.sym(options.newBase + 'index.ttl#this')
+        options.useExisting || sym(options.newBase + 'index.ttl#this')
 
       const fail = function (body: string) {
         if (settled) return
@@ -114,35 +111,28 @@ export const schedulePane = {
       // In all cases owner has read write control
 
       const genACLtext = function (docURI: string, aclURI: string, allWrite: boolean) {
-        const g = $rdf.graph()
-        const auth = $rdf.Namespace('http://www.w3.org/ns/auth/acl#')
+        const g = graph()
+        const auth = ns.acl
         let a = g.sym(aclURI + '#a1')
         const acl = g.sym(aclURI)
         const doc = g.sym(docURI)
-        g.add(a, UI.ns.rdf('type'), auth('Authorization'), acl)
+        g.add(a, ns.rdf('type'), auth('Authorization'), acl)
         g.add(a, auth('accessTo'), doc, acl)
-        g.add(a, auth('agent'), me as NamedNode, acl)
+        g.add(a, auth('agent'), options.me as NamedNode, acl)
         g.add(a, auth('mode'), auth('Read'), acl)
         g.add(a, auth('mode'), auth('Write'), acl)
         g.add(a, auth('mode'), auth('Control'), acl)
 
         a = g.sym(aclURI + '#a2')
-        g.add(a, UI.ns.rdf('type'), auth('Authorization'), acl)
+        g.add(a, ns.rdf('type'), auth('Authorization'), acl)
         g.add(a, auth('accessTo'), doc, acl)
         g.add(a, auth('agentClass'), ns.foaf('Agent'), acl)
         g.add(a, auth('mode'), auth('Read'), acl)
         if (allWrite) {
           g.add(a, auth('mode'), auth('Write'), acl)
         }
-        return $rdf.serialize(acl, g, aclURI, 'text/turtle')
+        return serialize(acl, g, aclURI, 'text/turtle')
       }
-
-      /*
-          const setACL3 = function (docURI, allWrite, callbackFunction) {
-            const aclText = genACLtext(docURI, aclDoc.uri, allWrite)
-            return UI.acl.setACL(docURI, aclText, callbackFunction)
-          }
-          */
 
       const setACL2 = function setACL2 (docURI, allWrite, callbackFunction) {
         let callbackCalled = false
@@ -179,7 +169,6 @@ export const schedulePane = {
               ) as NamedNode | null
 
               if (!aclDoc) {
-                // complainIfBad(false, "No Link rel=ACL header for " + docURI)
                 throw new Error('No Link rel=ACL header for ' + docURI)
               }
 
@@ -225,7 +214,6 @@ export const schedulePane = {
         }
         newBase = existingBaseDir.uri
         newDetailsDoc = newInstance.doc()
-        // newIndexDoc = null
         if (options.newBase) {
           throw new Error(
             'mint new scheduler: Illegal - have both new base and existing event'
@@ -233,7 +221,6 @@ export const schedulePane = {
         }
       } else {
         newDetailsDoc = kb.sym(newBase + 'details.ttl')
-        // newIndexDoc = kb.sym(newBase + 'index.html')
         newInstance = kb.sym(newDetailsDoc.uri + '#event')
       }
 
@@ -306,9 +293,9 @@ export const schedulePane = {
         kb.add(
           newInstance,
           ns.dc('created'),
-          $rdf.literal(
+          literal(
             new Date().toISOString(),
-            $rdf.sym('http://www.w3.org/2001/XMLSchema#dateTime')
+            sym('http://www.w3.org/2001/XMLSchema#dateTime')
           ),
           newDetailsDoc
         )
@@ -395,7 +382,6 @@ export const schedulePane = {
   render: function (subject: NamedNode, context: DataBrowserContext) {
     const dom = context.dom
     const kb = context.session.store
-    const ns = UI.ns
     const invitation = subject
     const appPathSegment = 'app-when-can-we.w3.org' // how to allocate this string and connect to
 
@@ -418,23 +404,22 @@ export const schedulePane = {
     }
     const base = baseDir.uri
 
-    const resultsDoc = $rdf.sym(base + 'results.ttl')
-    // const formsURI = base + 'forms.ttl'
+    const resultsDoc = sym(base + 'results.ttl')
     // We can't in fact host stuff from there because of CORS
     const formsURI =
       'https://solidos.github.io/solid-panes/schedule/formsForSchedule.ttl'
 
-    const form1 = kb.sym(formsURI + '#form1')
-    const form2 = kb.sym(formsURI + '#form2')
-    const form3 = kb.sym(formsURI + '#form3')
+    const form1 = sym(formsURI + '#form1')
+    const form2 = sym(formsURI + '#form2')
+    const form3 = sym(formsURI + '#form3')
 
-    $rdf.parse(formText, kb, formsURI, 'text/turtle') // Load forms directly
+    parse(formText, kb, formsURI, 'text/turtle') // Load forms directly
 
     // Utility functions
 
     const complainIfBad = function (ok, message) {
       if (!ok) {
-        div.appendChild(UI.widgets.errorMessageBlock(dom, message, 'pink'))
+        div.appendChild(widgets.errorMessageBlock(dom, message, 'pink'))
       }
     }
 
@@ -446,7 +431,7 @@ export const schedulePane = {
     }
 
     const refreshCellColor = function (cell, value) {
-      const bg = kb.any(value, UI.ns.ui('backgroundColor'))
+      const bg = kb.any(value, ns.ui('backgroundColor'))
       if (bg) {
         cell.classList.add('schedule-pane__cell')
         cell.setAttribute(
@@ -477,18 +462,15 @@ export const schedulePane = {
     //
 
     const newInstanceButton = function () {
-      const b = UI.login.newAppInstance(
+      const b = login.newAppInstance(
         dom,
         { noun: 'scheduler', appPathSegment },
         function (workspace: string | null, newBase: string) {
           return initializeNewInstanceInWorkspace(
-            $rdf.sym(workspace || newBase)
+            sym(workspace || newBase)
           )
         }
       )
-      if (b.firstChild instanceof HTMLElement) {
-        b.firstChild.classList.add('schedule-pane__button')
-      }
       return b
     } // newInstanceButton
 
@@ -503,7 +485,7 @@ export const schedulePane = {
         newBase = uriPrefix.value
       }
       if (newBase.slice(-1) !== '/') {
-        $rdf.log.error(appPathSegment + ': No / at end of uriPrefix ' + newBase) // @@ paramater?
+        log.error(appPathSegment + ': No / at end of uriPrefix ' + newBase) // @@ paramater?
         newBase = newBase + '/'
       }
       const now = new Date()
@@ -545,13 +527,6 @@ export const schedulePane = {
     const getForms = function () {
       console.log('getforms()')
       getDetails()
-      /*
-      fetcher.nowOrWhenFetched(formsURI, undefined, function (ok, body) {
-        console.log('getforms() ok? ' + ok)
-        if (!ok) return complainIfBad(ok, body)
-        getDetails()
-      })
-      */
     }
 
     const getDetails = function () {
@@ -597,7 +572,7 @@ export const schedulePane = {
     const showSignon = function showSignon () {
       clearElement(naviMain)
       const signonContext = { div, dom }
-      UI.login.ensureLoggedIn(signonContext).then(context => {
+      login.ensureLoggedIn(signonContext).then(context => {
         me = context.me ?? null
         waitingForLogin = false // untested
         showAppropriateDisplay()
@@ -607,12 +582,12 @@ export const schedulePane = {
     const showBootstrap = function showBootstrap () {
       const div = clearElement(naviMain)
       div.appendChild(
-        UI.login.newAppInstance(
+        login.newAppInstance(
           dom,
           { noun: 'poll', appPathSegment },
           function (workspace: string | null, newBase: string) {
             return initializeNewInstanceInWorkspace(
-              $rdf.sym(workspace || newBase)
+              sym(workspace || newBase)
             )
           }
         )
@@ -632,8 +607,9 @@ export const schedulePane = {
 
       div.appendChild(dom.createElement('br')) // @@
 
-      const button = div.appendChild(dom.createElement('button'))
-      button.classList.add('schedule-pane__button')
+      const button = div.appendChild(dom.createElement('solid-ui-button'))
+      button.setAttribute('variant', 'primary')
+      button.setAttribute('type', 'button')
       button.textContent = 'Start new poll at this URI'
       button.addEventListener('click', function (_e) {
         let newBase = baseField.value
@@ -646,7 +622,9 @@ export const schedulePane = {
 
     // ///////////// The forms to configure the poll
 
-    const doneButton = dom.createElement('button')
+    const doneButton = dom.createElement('solid-ui-button')
+    doneButton.setAttribute('variant', 'primary')
+    doneButton.setAttribute('type', 'button')
 
     const showForms = function () {
       clearElement(naviCenter) // Remove refresh button if nec
@@ -657,7 +635,7 @@ export const schedulePane = {
         kb.add(
           subject,
           ns.sched('allDay'),
-          $rdf.literal('true', $rdf.sym('http://www.w3.org/2001/XMLSchema#boolean')),
+          literal('true', sym('http://www.w3.org/2001/XMLSchema#boolean')),
           detailsDoc
         )
       }
@@ -665,6 +643,7 @@ export const schedulePane = {
       const wizard = true
       let currentSlide = 0
       let gotDoneButton = false
+      const stepLabels = ['Event details', 'Time proposals', 'Invitees']
 
       const hasFormControls = function (container) {
         return !!container.querySelector('input, select, textarea, button')
@@ -683,7 +662,7 @@ export const schedulePane = {
         const fallbackForm = kb.sym(
           formsURI + (allDayValue ? '#AllDayForm2' : '#NotAllDayForm2')
         )
-        UI.widgets.appendForm(
+        widgets.appendForm(
           document,
           slide,
           {},
@@ -770,7 +749,7 @@ export const schedulePane = {
         currentSlide = 0
         for (let f = 0; f < forms.length; f++) {
           const slide = dom.createElement('div')
-          UI.widgets.appendForm(
+          widgets.appendForm(
             document,
             slide,
             {},
@@ -791,7 +770,19 @@ export const schedulePane = {
         }
 
         const refresh = function () {
-          clearElement(naviMain).appendChild(slides[currentSlide])
+          const progress = dom.createElement('p')
+          progress.classList.add('schedule-pane__progress')
+          progress.setAttribute('role', 'status')
+          progress.textContent =
+            'Step ' +
+            (currentSlide + 1) +
+            ' of ' +
+            slides.length +
+            ': ' +
+            stepLabels[currentSlide]
+          clearElement(naviMain)
+          naviMain.appendChild(progress)
+          naviMain.appendChild(slides[currentSlide])
 
           if (currentSlide === 0) {
             b1.setAttribute('disabled', '')
@@ -810,9 +801,13 @@ export const schedulePane = {
             b2.removeAttribute('disabled')
           }
         }
-        const b1 = clearElement(naviLeft).appendChild(dom.createElement('button'))
-        b1.classList.add('schedule-pane__button')
-        b1.textContent = '<- go back'
+        const b1 = clearElement(naviLeft).appendChild(
+          dom.createElement('solid-ui-button')
+        )
+        b1.setAttribute('variant', 'secondary')
+        b1.textContent = 'Back'
+        b1.setAttribute('type', 'button')
+        b1.setAttribute('aria-label', 'Go back to the previous step')
         b1.addEventListener(
           'click',
           function (_e) {
@@ -825,10 +820,12 @@ export const schedulePane = {
         )
 
         const b2 = clearElement(naviRight).appendChild(
-          dom.createElement('button')
+          dom.createElement('solid-ui-button')
         )
-        b2.classList.add('schedule-pane__button')
-        b2.textContent = 'continue ->'
+        b2.setAttribute('variant', 'primary')
+        b2.textContent = 'Continue'
+        b2.setAttribute('type', 'button')
+        b2.setAttribute('aria-label', 'Continue to the next step')
         b2.addEventListener(
           'click',
           function (_e) {
@@ -845,7 +842,7 @@ export const schedulePane = {
         // not wizard one big form
         // @@@ create the initial config doc if not exist
         const table = div.appendChild(dom.createElement('table'))
-        UI.widgets.appendForm(
+        widgets.appendForm(
           document,
           table,
           {},
@@ -855,7 +852,7 @@ export const schedulePane = {
           complainIfBad
         )
         annotateRenderedForm(table, true)
-        UI.widgets.appendForm(
+        widgets.appendForm(
           document,
           table,
           {},
@@ -865,7 +862,7 @@ export const schedulePane = {
           complainIfBad
         )
         annotateRenderedForm(table)
-        UI.widgets.appendForm(
+        widgets.appendForm(
           document,
           table,
           {},
@@ -881,7 +878,7 @@ export const schedulePane = {
 
       const insertables: Statement[] = []
       insertables.push(
-        $rdf.st(
+        st(
           subject,
           ns.sched('availabilityOptions'),
           ns.sched('YesNoMaybe'),
@@ -889,21 +886,20 @@ export const schedulePane = {
         )
       )
       insertables.push(
-        $rdf.st(
+        st(
           subject,
           ns.sched('ready'),
-          $rdf.literal(
+          literal(
             new Date().toISOString(),
-            $rdf.sym('http://www.w3.org/2001/XMLSchema#dateTime')
+            sym('http://www.w3.org/2001/XMLSchema#dateTime')
           ),
           detailsDoc
         )
       )
       insertables.push(
-        $rdf.st(subject, ns.sched('results'), resultsDoc, detailsDoc)
+        st(subject, ns.sched('results'), resultsDoc, detailsDoc)
       ) // @@ also link in results
 
-      doneButton.classList.add('schedule-pane__button')
       doneButton.textContent = 'Go to poll'
       doneButton.addEventListener(
         'click',
@@ -922,7 +918,6 @@ export const schedulePane = {
               if (!success) {
                 complainIfBad(success, errorBody)
               } else {
-                // naviRight.appendChild(emailButton)
                 getResults()
               }
             })
@@ -931,12 +926,15 @@ export const schedulePane = {
         false
       )
 
-      const emailButton = dom.createElement('button')
-      emailButton.classList.add('schedule-pane__button')
+      const emailButton = dom.createElement('solid-ui-button')
+      emailButton.setAttribute('variant', 'secondary')
+      emailButton.setAttribute('type', 'button')
+      emailButton.setAttribute('aria-label', 'Email invitations')
+      emailButton.setAttribute('title', 'Email invitations')
       const emailIcon = emailButton.appendChild(dom.createElement('img'))
-      emailIcon.setAttribute('src', UI.icons.iconBase + 'noun_480183.svg') // noun_480183.svg
+      emailIcon.setAttribute('slot', 'icon')
+      emailIcon.setAttribute('src', icons.iconBase + 'noun_480183.svg') // noun_480183.svg
       emailIcon.classList.add('schedule-pane__button-icon')
-      // emailButton.textContent = 'email invitations'
       emailButton.addEventListener(
         'click',
         function (_e) {
@@ -967,141 +965,6 @@ export const schedulePane = {
         false
       )
     } // showForms
-
-    // Ask for each day, what times .. @@ to be added some time
-    /*
-    const setTimesOfDay = function () {
-      const i, j, x, y, slot, cell, day
-      const insertables = []
-      const possibleDays = kb.each(invitation, ns.sched('option'))
-        .map(function (opt) {return kb.any(opt, ns.cal('dtstart'))})
-      const cellLookup = []
-      const slots = kb.each(invitation, ns.sched('slot'))
-      if (slots.length === 0) {
-        for (i = 0; i < 2; i++) {
-          slot = UI.widgets.newThing(detailsDoc)
-          insertables.push($rdf.st(invitation, ns.sched('slot'), slot))
-          insertables.push($rdf.st(slot, ns.rdfs('label'), 'slot ' + (i + 1)))
-          for (j = 0; j < possibleDays.length; j++) {
-            day - possibleDays[j]
-            x = kb.any(slot, ns.rdfs('label'))
-            y = kb.any(day, ns.cal('dtstart'))
-            cell = UI.widgets.newThing(detailsDoc)
-            cellLookup[x.toNT() + y.toNT()] = cell
-            insertables.push($rdf.st(slot, ns.sched('cell'), cell))
-            insertables.push($rdf.st(cell, ns.sched('day'), possibleDays[j]))
-          }
-        }
-      }
-
-      const query = new $rdf.Query('TimesOfDay')
-      const v = {}['day', 'label', 'value', 'slot', 'cell'].map(function (x) {
-        query.consts.push(v[x] = $rdf.constiable(x)) })
-      query.pat.add(invitation, ns.sched('slot'), v.slot)
-      query.pat.add(v.slot, ns.rdfs('label'), v.label)
-      query.pat.add(v.slot, ns.sched('cell'), v.cell)
-      query.pat.add(v.cell, ns.sched('timeOfDay'), v.value)
-      query.pat.add(v.cell, ns.sched('day'), v.day)
-
-      const options = {}
-      options.set_x = kb.each(subject, ns.sched('slot')) // @@@@@ option -> dtstart in future
-      options.set_x = options.set_x.map(function (opt) { return kb.any(opt, ns.rdfs('label')) })
-
-      options.set_y = kb.each(subject, ns.sched('option')); // @@@@@ option -> dtstart in future
-      options.set_y = options.set_y.map(function (opt) { return kb.any(opt, ns.cal('dtstart')) })
-
-      const possibleTimes = kb.each(invitation, ns.sched('option'))
-        .map(function (opt) { return kb.any(opt, ns.cal('dtstart')) })
-
-      const displayTheMatrix = function () {
-        const matrix = div.appendChild(UI.matrix.matrixForQuery(
-          dom, query, v.time, v.author, v.value, options, function () {}))
-
-        matrix.setAttribute('class', 'matrix')
-
-        const refreshButton = dom.createElement('button')
-        refreshButton.setAttribute('style', inputStyle)
-        refreshButton.textContent = 'refresh'
-        refreshButton.addEventListener('click', function (e) {
-          refreshButton.disabled = true
-          store.fetcher.nowOrWhenFetched(subject.doc(), undefined, function (ok, body) {
-            if (!ok) {
-              console.log('Cant refresh matrix' + body)
-            } else {
-              matrix.refresh()
-              refreshButton.disabled = false
-            }
-          })
-        }, false)
-
-        clearElement(naviCenter)
-        naviCenter.appendChild(refreshButton)
-      }
-
-      const dataPointForNT = []
-
-      const doc = resultsDoc
-      options.set_y = options.set_y.filter(function (z) { return (! z.sameTerm(me)) })
-      options.set_y.push(me) // Put me on the end
-
-      options.cellFunction = function (cell, x, y, value) {
-        // const point = cellLookup[x.toNT() + y.toNT()]
-
-        if (y.sameTerm(me)) {
-          const callbackFunction = function () { refreshCellColor(cell, value); }; //  @@ may need that
-          const selectOptions = {}
-          const predicate = ns.sched('timeOfDay')
-          const cellSubject = dataPointForNT[x.toNT()]
-          const selector = UI.widgets.makeSelectForOptions(dom, kb, cellSubject, predicate,
-            possibleAvailabilities, selectOptions, resultsDoc, callbackFunction)
-          cell.appendChild(selector)
-        } else if (value !== null) {
-          cell.textContent = UI.utils.label(value)
-        }
-
-      }
-
-      const responses = kb.each(invitation, ns.sched('response'))
-      const myResponse = null
-      responses.map(function (r) {
-        if (kb.holds(r, ns.dc('author'), me)) {
-          myResponse = r
-        }
-      })
-
-      const id = UI.widgets.newThing(doc).uri
-      if (myResponse === null) {
-        myResponse = $rdf.sym(id + '_response')
-        insertables.push($rdf.st(invitation, ns.sched('response'), myResponse, doc))
-        insertables.push($rdf.st(myResponse, ns.dc('author'), me, doc))
-      } else {
-        const dps = kb.each(myResponse, ns.sched('cell'))
-        dps.map(function (dataPoint) {
-          const time = kb.any(dataPoint, ns.cal('dtstart'))
-          dataPointForNT[time.toNT()] = dataPoint
-        })
-      }
-      for (let j = 0; j < possibleTimes.length; j++) {
-        if (dataPointForNT[possibleTimes[j].toNT()]) continue
-        const dataPoint = $rdf.sym(id + '_' + j)
-        insertables.push($rdf.st(myResponse, ns.sched('cell'), dataPoint, doc))
-        insertables.push($rdf.st(dataPoint, ns.cal('dtstart'), possibleTimes[j], doc)) // @@
-        dataPointForNT[possibleTimes[j].toNT()] = dataPoint
-      }
-      if (insertables.length) {
-        store.updater.update([], insertables, function (uri, success, errorBody) {
-          if (!success) {
-            complainIfBad(success, errorBody)
-          } else {
-            displayTheMatrix()
-          }
-        })
-      } else { // no insertables
-        displayTheMatrix()
-      }
-    }
-    */
-    // end setTimesOfDay
 
     // Read or create empty results file
     function getResults () {
@@ -1150,9 +1013,6 @@ export const schedulePane = {
       //       Now the form for responsing to the poll
       //
 
-      // div.appendChild(dom.createElement('hr'))
-
-      // const invitation = subject
       const title = kb.any(invitation, ns.cal('summary'))
       const comment = kb.any(invitation, ns.cal('comment'))
       const location = kb.any(invitation, ns.cal('location'))
@@ -1173,13 +1033,13 @@ export const schedulePane = {
         }
       }
 
-      const query = new $rdf.Query('Responses', 0)
+      const query = new Query('Responses', 0)
       const v = {} as ResponseQueryVars
-      v.time = $rdf.variable('time')
-      v.author = $rdf.variable('author')
-      v.value = $rdf.variable('value')
-      v.resp = $rdf.variable('resp')
-      v.cell = $rdf.variable('cell')
+      v.time = variable('time')
+      v.author = variable('author')
+      v.value = variable('value')
+      v.resp = variable('resp')
+      v.cell = variable('cell')
       query.vars.push(v.time, v.author, v.value, v.resp, v.cell)
       query.pat.add(invitation, ns.sched('response'), v.resp)
       query.pat.add(v.resp, ns.dc('author'), v.author)
@@ -1190,14 +1050,14 @@ export const schedulePane = {
       // Sort by by person @@@
 
       const options: MatrixOptionsLike = { set_x: [], set_y: [] }
-      options.set_x = kb.each(subject, ns.sched('option')) as RdflibNode[] // @@@@@ option -> dtstart in future
+      options.set_x = kb.each(subject, ns.sched('option')) as RdfNode[] // @@@@@ option -> dtstart in future
       options.set_x = options.set_x.map(function (opt) {
         return kb.any(opt as NamedNode, ns.cal('dtstart'))
       }).filter(function (time) {
         return !!time
       })
 
-      options.set_y = kb.each(subject, ns.sched('response')) as RdflibNode[]
+      options.set_y = kb.each(subject, ns.sched('response')) as RdfNode[]
       options.set_y = options.set_y.map(function (resp) {
         return kb.any(resp as NamedNode, ns.dc('author'))
       }).filter(function (author) {
@@ -1214,8 +1074,8 @@ export const schedulePane = {
         })
 
       const displayTheMatrix = function () {
-        const matrix = div.appendChild(
-          UI.matrix.matrixForQuery(
+        const matrixElement = div.appendChild(
+          matrix.matrixForQuery(
             dom,
             query,
             v.time,
@@ -1226,25 +1086,29 @@ export const schedulePane = {
           )
         )
 
-        matrix.setAttribute('class', 'matrix')
+        matrixElement.setAttribute('class', 'matrix')
 
-        const refreshButton = dom.createElement('button')
-        refreshButton.classList.add('schedule-pane__button')
-        // refreshButton.textContent = 'refresh' // noun_479395.svg
+        const refreshButton = dom.createElement('solid-ui-button')
+        refreshButton.setAttribute('variant', 'ghost')
+        refreshButton.setAttribute('type', 'button')
+        refreshButton.setAttribute('aria-label', 'Refresh responses')
+        refreshButton.setAttribute('title', 'Refresh responses')
         const refreshIcon = dom.createElement('img')
-        refreshIcon.setAttribute('src', UI.icons.iconBase + 'noun_479395.svg')
+        refreshIcon.setAttribute('src', icons.iconBase + 'noun_479395.svg')
+        refreshIcon.setAttribute('slot', 'icon')
         refreshIcon.classList.add('schedule-pane__button-icon')
         refreshButton.appendChild(refreshIcon)
         refreshButton.addEventListener(
           'click',
           function (_e) {
-            refreshButton.disabled = true
+            refreshButton.setAttribute('disabled', '')
             kb.fetcher.refresh(resultsDoc, function (ok, body) {
               if (!ok) {
                 console.log('Cant refresh matrix' + body)
+                refreshButton.removeAttribute('disabled')
               } else {
-                matrix.refresh()
-                refreshButton.disabled = false
+                matrixElement.refresh()
+                refreshButton.removeAttribute('disabled')
               }
             })
           },
@@ -1255,15 +1119,10 @@ export const schedulePane = {
         naviCenter.appendChild(refreshButton)
       }
 
-      // @@ Give other combos too-- see schedule ontology
-      // const possibleAvailabilities = [ SCHED('No'), SCHED('Maybe'), SCHED('Yes') ]
-
-      // const me = authn.currentUser()
-
       const dataPointForNT: Record<string, NamedNode> = {}
 
       const loginContext = { div: naviCenter, dom }
-      UI.login.ensureLoggedIn(loginContext).then(context => {
+      login.ensureLoggedIn(loginContext).then(context => {
         const me = context.me
         if (!me) {
           return
@@ -1293,7 +1152,7 @@ export const schedulePane = {
             const predicate = ns.sched('availabilty')
             if (!x) return ''
             const cellSubject = dataPointForNT[x.toNT()]
-            const selector = UI.widgets.makeSelectForOptions(
+            const selector = widgets.makeSelectForOptions(
               dom,
               kb,
               cellSubject,
@@ -1305,7 +1164,7 @@ export const schedulePane = {
             )
             cell.appendChild(selector)
           } else if (value !== null) {
-            cell.textContent = UI.utils.label(value)
+            cell.textContent = utils.label(value)
           }
           return ''
         }
@@ -1320,13 +1179,13 @@ export const schedulePane = {
 
         const insertables: Statement[] = [] // list of statements to be stored
 
-        const id = UI.widgets.newThing(doc).uri
+        const id = widgets.newThing(doc).uri
         if (myResponse === null) {
-          myResponse = $rdf.sym(id + '_response')
+          myResponse = sym(id + '_response')
           insertables.push(
-            $rdf.st(invitation, ns.sched('response'), myResponse, doc)
+            st(invitation, ns.sched('response'), myResponse, doc)
           )
-          insertables.push($rdf.st(myResponse, ns.dc('author'), me, doc))
+          insertables.push(st(myResponse, ns.dc('author'), me, doc))
         } else {
           const dps = kb.each(myResponse, ns.sched('cell'))
           dps.forEach(function (dataPoint) {
@@ -1339,12 +1198,12 @@ export const schedulePane = {
           const possibleTime = possibleTimes[j]
           if (!possibleTime) continue
           if (dataPointForNT[possibleTime.toNT()]) continue
-          const dataPoint = $rdf.sym(id + '_' + j)
+          const dataPoint = sym(id + '_' + j)
           insertables.push(
-            $rdf.st(myResponse, ns.sched('cell'), dataPoint, doc)
+            st(myResponse, ns.sched('cell'), dataPoint, doc)
           )
           insertables.push(
-            $rdf.st(dataPoint, ns.cal('dtstart'), possibleTime, doc)
+            st(dataPoint, ns.cal('dtstart'), possibleTime, doc)
           ) // @@
           dataPointForNT[possibleTime.toNT()] = dataPoint
         }
@@ -1370,11 +1229,14 @@ export const schedulePane = {
       // @@ optionally -- allows others to if according to original
       const instanceCreator = kb.any(subject, ns.foaf('maker')) // owner?
       if (!instanceCreator || !me || instanceCreator.sameTerm(me)) {
-        const editButton = dom.createElement('button')
-        editButton.classList.add('schedule-pane__button')
-        // editButton.textContent = '(Modify the poll)' // noun_344563.svg
+        const editButton = dom.createElement('solid-ui-button')
+        editButton.setAttribute('variant', 'ghost')
+        editButton.setAttribute('type', 'button')
+        editButton.setAttribute('aria-label', 'Edit poll')
+        editButton.setAttribute('title', 'Edit poll')
         const editIcon = dom.createElement('img')
-        editIcon.setAttribute('src', UI.icons.iconBase + 'noun_344563.svg')
+        editIcon.setAttribute('src', icons.iconBase + 'noun_344563.svg')
+        editIcon.setAttribute('slot', 'icon')
         editIcon.classList.add('schedule-pane__button-icon')
         editButton.appendChild(editIcon)
         editButton.addEventListener(
@@ -1389,8 +1251,6 @@ export const schedulePane = {
         naviLeft.appendChild(editButton)
       }
 
-      // div.appendChild(editButton)
-
       clearElement(naviRight)
       naviRight.appendChild(newInstanceButton())
     } // showResults
@@ -1402,14 +1262,6 @@ export const schedulePane = {
     structure.classList.add('schedule-pane__table')
 
     const logInOutButton: LoginStatusBoxLike | null = null
-    /*
-    const logInOutButton = UI.login.loginStatusBox(dom, setUser)
-    // floating divs lead to a mess
-    // logInOutButton.setAttribute('style', 'float: right') // float the beginning of the end
-    naviLoginout3.appendChild(logInOutButton)
-    logInOutButton.setAttribute('style', 'margin-right: 0em;')
-    */
-
     const naviTop = structure.appendChild(dom.createElement('tr'))
     const naviMain = naviTop.appendChild(dom.createElement('td'))
     naviMain.classList.add('schedule-pane__main-cell')
