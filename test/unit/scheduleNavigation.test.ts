@@ -36,7 +36,10 @@ describe('schedule setup navigation', () => {
     document.body.appendChild(pane)
     await vi.waitFor(() => expect(pane.querySelectorAll('[role="tab"]')).toHaveLength(3))
 
+    const title = pane.querySelector('.schedule-pane__wizard-title')
     const tabs = pane.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    expect(title).toHaveTextContent('Schedule an Event')
+    expect(title?.nextElementSibling).toBe(tabs[0].parentElement)
     const firstInput = pane.querySelector<HTMLInputElement>('input[aria-label="form1"]')
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(firstInput).not.toBeNull()
@@ -97,7 +100,7 @@ describe('schedule setup navigation', () => {
     vi.spyOn(widgets, 'appendForm').mockImplementation((_dom, container, _options, _subject, form) => {
       if (!form.value.endsWith('#form1')) return container
       const group = container.appendChild(document.createElement('div'))
-      for (let i = 0; i < 6; i++) group.appendChild(document.createElement('div'))
+      for (let i = 0; i < 5; i++) group.appendChild(document.createElement('div'))
       const authors = group.appendChild(document.createElement('div'))
       const body = authors.appendChild(document.createElement('div'))
       const addRow = () => {
@@ -130,6 +133,8 @@ describe('schedule setup navigation', () => {
     expect(add).toHaveAttribute('variant', 'tertiary')
     expect(add).toHaveTextContent('Add more')
     expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(1)
+    expect(pane.querySelector('input[aria-label="Author name"]')).toHaveAttribute('placeholder', 'Author name')
+    expect(pane.querySelector('input[aria-label="Author email"]')).toHaveAttribute('placeholder', 'Author email')
     add?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await vi.waitFor(() => {
       expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(2)
