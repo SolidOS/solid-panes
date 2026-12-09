@@ -78,11 +78,11 @@
 }
 
 .schedule-pane__table .schedule-pane__form-heading {
-  font-size: var(--solid-ui-font-size-lg, 1.125rem) !important;
+  font-size: var(--solid-ui-font-size-2xl, 1.5rem) !important;
   font-weight: bold;
-  color: var(--solid-ui-color-gray-800, #101828);
+  color: var(--solid-ui-color-gray-600, #4a5565);
   padding: 0;
-  margin: 12px 0 !important;
+  margin: 8px 0 20px !important;
 }
 
 .schedule-pane__table .schedule-pane__form-heading--time-proposals {
@@ -94,11 +94,12 @@
 }
 
 .schedule-pane__table .schedule-pane__panel {
-  padding: 12px !important;
-  margin: 0 8px 12px 0;
-  border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+  padding: 24px !important;
+  margin: 0 0 16px;
+  border: 1px solid var(--solid-ui-color-gray-300, #d1d5dc);
   border-radius: 5px;
-  background: var(--solid-ui-color-gray-50, #f9fafb);
+  background: var(--solid-ui-color-white, #ffffff);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 6%);
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -121,6 +122,163 @@
   flex: 0 0 auto;
   float: none !important;
   margin-left: auto;
+}
+
+.schedule-pane__table .schedule-pane__authors {
+  margin-top: 24px;
+  padding: 0 !important;
+  border: 1px solid var(--solid-ui-color-gray-300, #d1d5dc);
+  border-radius: 5px;
+  overflow: visible;
+}
+
+.schedule-pane__authors-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--solid-ui-color-gray-300, #d1d5dc);
+}
+
+.schedule-pane__authors-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--solid-ui-color-gray-600, #4a5565);
+  font-size: var(--solid-ui-font-size-md, 1rem);
+  font-weight: 600;
+}
+
+.schedule-pane__authors-heading icon-lucide-user-round-pen {
+  width: 20px;
+  height: 20px;
+  color: var(--solid-ui-color-gray-500, #6a7282);
+}
+
+.schedule-pane__authors-add icon-lucide-plus {
+  width: 16px;
+  height: 16px;
+}
+
+.schedule-pane__authors-add {
+  flex: 0 0 auto;
+}
+
+.schedule-pane__authors-generated-add {
+  display: none !important;
+}
+
+.schedule-pane__authors-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  counter-reset: schedule-author;
+}
+
+.schedule-pane__table .schedule-pane__authors-body > div {
+  display: grid !important;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 24px;
+  align-items: end;
+  gap: 12px;
+  padding: 8px 16px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+  counter-increment: schedule-author;
+}
+
+.schedule-pane__authors-body > div::before {
+  content: counter(schedule-author);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--solid-ui-color-gray-100, #f3f4f6);
+  color: var(--solid-ui-color-primary, #7c4dff);
+}
+
+.schedule-pane__authors-body > div > div:has(> .formFieldName) {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0;
+}
+
+.schedule-pane__authors .formFieldName {
+  display: none !important;
+}
+
+.schedule-pane__table .schedule-pane__authors .formFieldValue {
+  width: 100%;
+}
+
+.schedule-pane__authors .formFieldValue > input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--solid-ui-color-gray-300, #d1d5dc) !important;
+  border-radius: 5px !important;
+  background: var(--solid-ui-color-white, #fff) !important;
+}
+
+.schedule-pane__authors [data-testid='deleteButtonWithCheck'] {
+  grid-column: 4;
+  grid-row: 1;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
+  display: block !important;
+  object-fit: contain;
+  align-self: center;
+  justify-self: center;
+  margin: 0 !important;
+  float: none !important;
+  transform: translateY(8px);
+  cursor: pointer;
+}
+
+.schedule-pane__authors-body > div > div[style*='position: relative'] {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+@media (max-width: 768px) {
+  .schedule-pane__table .schedule-pane__authors-body > div {
+    grid-template-columns: 32px minmax(0, 1fr) 24px;
+  }
+
+  .schedule-pane__authors-body > div > div:nth-child(2) {
+    grid-column: 2;
+  }
+
+  .schedule-pane__authors [data-testid='deleteButtonWithCheck'],
+  .schedule-pane__authors-body > div > div[style*='position: relative'] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-pane__authors-body > div {
+  grid-template-columns: 32px minmax(0, 1fr) 24px;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-pane__authors-body > div > div:nth-child(2) {
+  grid-column: 2;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-pane__authors [data-testid='deleteButtonWithCheck'],
+div.schedule-pane[data-layout='mobile'] .schedule-pane__authors-body > div > div[style*='position: relative'] {
+  grid-column: 3;
+  grid-row: 1;
 }
 
 @media (max-width: 1024px) {
@@ -181,6 +339,14 @@ div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__ma
   padding-left: 0.5rem;
   padding-right: 0.5rem;
   box-sizing: border-box;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__panel {
+  padding: 16px !important;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__form-heading {
+  font-size: var(--solid-ui-font-size-xl, 1.25rem) !important;
 }
 
 div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__field-row--compact {
