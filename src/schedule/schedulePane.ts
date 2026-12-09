@@ -88,16 +88,10 @@ function styleAuthorFields (slide: HTMLElement): void {
   authors.insertBefore(headingRow, body)
 
   const labelFields = () => {
-    Array.from(body.children).forEach(row => {
-      const inputs = row.querySelectorAll('input')
-      if (inputs[0]) {
-        inputs[0].setAttribute('aria-label', 'Author name')
-        inputs[0].setAttribute('placeholder', 'name')
-      }
-      if (inputs[1]) {
-        inputs[1].setAttribute('aria-label', 'Author email')
-        inputs[1].setAttribute('placeholder', 'email')
-      }
+    Array.from(body.querySelectorAll('input')).forEach((input, index) => {
+      const label = index % 2 === 0 ? 'Author name' : 'Author email'
+      input.setAttribute('aria-label', label)
+      input.setAttribute('placeholder', label)
     })
   }
   labelFields()
@@ -726,8 +720,12 @@ export const schedulePane = {
         return fallback
       }
 
-      const renderTimeProposalFallback = function (slide) {
-        const allDayValue = asBoolean(kb.any(subject, ns.sched('allDay')), true)
+      const renderTimeProposalFallback = function (
+        slide,
+        pendingAllDayValue?: boolean
+      ) {
+        const allDayValue = pendingAllDayValue ??
+          asBoolean(kb.any(subject, ns.sched('allDay')), true)
         const fallbackForm = kb.sym(
           formsURI + (allDayValue ? '#AllDayForm2' : '#NotAllDayForm2')
         )
@@ -740,6 +738,20 @@ export const schedulePane = {
           detailsDoc,
           complainIfBad
         )
+      }
+
+      const renderConditionalForm = function (container: HTMLElement, fragment: string) {
+        clearElement(container)
+        widgets.appendForm(
+          document,
+          container,
+          {},
+          subject,
+          sym(formsURI + fragment),
+          detailsDoc,
+          complainIfBad
+        )
+        annotateRenderedForm(container)
       }
 
       const annotateRenderedForm = function (
@@ -841,6 +853,93 @@ export const schedulePane = {
 
           slides.push(unwrapSlide(slide))
         }
+
+        const refreshConditionalForms = function (pendingAllDayValue?: boolean) {
+          const allDayValue = pendingAllDayValue ??
+            asBoolean(kb.any(subject, ns.sched('allDay')), true)
+          const primaryForm = slides[0]
+          const eventSwitch = primaryForm.children[3] as HTMLElement | undefined
+          if (eventSwitch) {
+            renderConditionalForm(eventSwitch, allDayValue ? '#AllDayForm' : '#NotAllDayForm')
+          }
+
+          const timeProposalForm = slides[1]
+          clearElement(timeProposalForm)
+          renderTimeProposalFallback(timeProposalForm, allDayValue)
+          annotateRenderedForm(timeProposalForm)
+        }
+
+        const hasAvailabilitySelections = function () {
+          return kb.statementsMatching(
+            undefined,
+            ns.sched('availabilty'),
+            undefined,
+            resultsDoc
+          ).length > 0
+        }
+
+        const normalizeProposalDates = function (allDayValue: boolean) {
+          const deletes: Statement[] = []
+          const inserts: Statement[] = []
+          const dateDatatype = sym('http://www.w3.org/2001/XMLSchema#date')
+          const dateTimeDatatype = sym('http://www.w3.org/2001/XMLSchema#dateTime')
+
+          kb.each(subject, ns.sched('option')).forEach(option => {
+            const start = kb.any(option as NamedNode, ns.cal('dtstart'))
+            if (!start || start.termType !== 'Literal') return
+
+            const value = start.value
+            const normalizedValue = allDayValue
+              ? value.split('T')[0]
+              : value.includes('T')
+                ? value
+                : `${value}T00:00:00`
+            const targetDatatype = allDayValue ? dateDatatype : dateTimeDatatype
+            if (
+              normalizedValue === value &&
+              start.datatype?.sameTerm(targetDatatype)
+            ) {
+              return
+            }
+
+            deletes.push(st(option, ns.cal('dtstart'), start, detailsDoc))
+            inserts.push(
+              st(
+                option,
+                ns.cal('dtstart'),
+                literal(normalizedValue, targetDatatype),
+                detailsDoc
+              )
+            )
+          })
+
+          if (deletes.length) {
+            kb.updater.update(deletes, inserts, function (_uri, success, errorBody) {
+              if (!success) {
+                complainIfBad(false, errorBody)
+              }
+            })
+          }
+        }
+
+        const allDayButton = slides[0].querySelector('button') as
+          (HTMLButtonElement & { state?: boolean; newState?: boolean }) | null
+        allDayButton?.addEventListener('click', event => {
+          const nextAllDayValue = allDayButton.state !== true
+          if (hasAvailabilitySelections()) {
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            complainIfBad(
+              false,
+              'Change the all-day setting only before anyone has selected poll availability.'
+            )
+            return
+          }
+          normalizeProposalDates(nextAllDayValue)
+          setTimeout(() => {
+            refreshConditionalForms(allDayButton.newState ?? nextAllDayValue)
+          }, 0)
+        }, true)
 
         const refresh = function () {
           clearElement(panel)

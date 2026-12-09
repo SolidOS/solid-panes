@@ -18,15 +18,12 @@
        "Schedule an event (wizard)";
     a    ui:Form;
     ui:parts (
-        <#form1header>
         <#eventTitle>
         <#eventLocation>
         <#eventType>
         <#eventSwitch>
         <#eventComment>
         <#eventAuthor> ).
-
-<#form1header> a ui:Heading; ui:contents "Schedule an event" .
 
 <#eventTitle>
     a    ui:SingleLineTextField;
@@ -87,9 +84,7 @@
 #####################
 
 <#form2> dc:title "Select possible days or times"; a ui:Form;
-        ui:parts ( <#id1118132113134> <#possibleSwitch> ).
-
-    <#id1118132113134> a ui:Heading; ui:contents "Time proposals" .
+        ui:parts ( <#possibleSwitch> ).
 
     <#possibleSwitch> a ui:Options;
       ui:dependingOn sched:allDay;
@@ -106,10 +101,9 @@
 
    ##################################
 
-   <#form3> dc:title "Select invited people"; a ui:Form; ui:parts  ( <#id1118132113135> <#id1417314641301b> ) .
+   <#form3> dc:title "Select invited people"; a ui:Form; ui:parts  ( <#id1417314641301b> ) .
 <#id1417314641301b>
    a ui:Multiple; ui:min 1; ui:part <#id1417314674292b>; ui:property sched:invitee.
    <#id1417314674292b> a ui:EmailField; ui:label "email"; ui:property foaf:mbox .
-   <#id1118132113135> a ui:Heading; ui:contents "Who to invite" .
 
 # ENDS
