@@ -69,7 +69,7 @@ function runNextAgendaItem (agenda: AgendaTask[]): void {
 
 function styleAuthorFields (slide: HTMLElement): void {
   const form = slide.firstElementChild
-  if (!form || form.children.length !== 7) return
+  if (!form || form.children.length !== 6) return
   const authors = form.lastElementChild as HTMLElement | null
   const body = authors?.firstElementChild
   if (!authors || !body) return
@@ -90,8 +90,14 @@ function styleAuthorFields (slide: HTMLElement): void {
   const labelFields = () => {
     Array.from(body.children).forEach(row => {
       const inputs = row.querySelectorAll('input')
-      if (inputs[0]) inputs[0].setAttribute('aria-label', 'Author name')
-      if (inputs[1]) inputs[1].setAttribute('aria-label', 'Author email')
+      if (inputs[0]) {
+        inputs[0].setAttribute('aria-label', 'Author name')
+        inputs[0].setAttribute('placeholder', 'name')
+      }
+      if (inputs[1]) {
+        inputs[1].setAttribute('aria-label', 'Author email')
+        inputs[1].setAttribute('placeholder', 'email')
+      }
     })
   }
   labelFields()
@@ -809,6 +815,9 @@ export const schedulePane = {
       if (wizard) {
         const forms = [form1, form2, form3]
         const slides: HTMLElement[] = []
+        const wizardTitle = dom.createElement('h2')
+        wizardTitle.textContent = 'Schedule an Event'
+        wizardTitle.classList.add('schedule-pane__wizard-title')
         currentSlide = 0
         for (let f = 0; f < forms.length; f++) {
           const slide = dom.createElement('div')
@@ -900,6 +909,7 @@ export const schedulePane = {
         panel.setAttribute('tabindex', '0')
         panel.classList.add('schedule-pane__wizard-panel')
         clearElement(naviMain)
+        naviMain.appendChild(wizardTitle)
         naviMain.appendChild(tabList)
         naviMain.appendChild(panel)
         clearElement(naviLeft)
