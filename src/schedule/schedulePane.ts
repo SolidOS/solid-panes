@@ -8,7 +8,9 @@ import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
 import '~icons/lucide/mail'
 import '~icons/lucide/pencil'
+import '~icons/lucide/plus'
 import '~icons/lucide/refresh-cw'
+import '~icons/lucide/user-round-pen'
 import { authn } from 'solid-logic'
 import { icons, ns, widgets, login, log, matrix, utils } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
@@ -62,6 +64,56 @@ function runNextAgendaItem (agenda: AgendaTask[]): void {
   const nextTask = agenda.shift()
   if (nextTask) {
     nextTask()
+  }
+}
+
+function styleAuthorFields (slide: HTMLElement): void {
+  const form = slide.firstElementChild
+  if (!form || form.children.length !== 7) return
+  const authors = form.lastElementChild as HTMLElement | null
+  const body = authors?.firstElementChild
+  if (!authors || !body) return
+
+  authors.classList.add('schedule-pane__authors')
+  body.classList.add('schedule-pane__authors-body')
+  const headingRow = slide.ownerDocument.createElement('div')
+  headingRow.classList.add('schedule-pane__authors-heading-row')
+  const heading = slide.ownerDocument.createElement('h4')
+  heading.classList.add('schedule-pane__authors-heading')
+  const headingIcon = slide.ownerDocument.createElement('icon-lucide-user-round-pen')
+  headingIcon.setAttribute('aria-hidden', 'true')
+  heading.appendChild(headingIcon)
+  heading.appendChild(slide.ownerDocument.createTextNode('Event authors'))
+  headingRow.appendChild(heading)
+  authors.insertBefore(headingRow, body)
+
+  const labelFields = () => {
+    Array.from(body.children).forEach(row => {
+      const inputs = row.querySelectorAll('input')
+      if (inputs[0]) inputs[0].setAttribute('aria-label', 'Author name')
+      if (inputs[1]) inputs[1].setAttribute('aria-label', 'Author email')
+    })
+  }
+  labelFields()
+  new MutationObserver(labelFields).observe(body, { childList: true })
+
+  const addControl = body.nextElementSibling as HTMLElement | null
+  if (addControl) {
+    addControl.classList.add('schedule-pane__authors-generated-add')
+    addControl.setAttribute('aria-hidden', 'true')
+
+    const addButton = slide.ownerDocument.createElement('solid-ui-button')
+    addButton.classList.add('schedule-pane__authors-add')
+    addButton.setAttribute('variant', 'tertiary')
+    addButton.setAttribute('type', 'button')
+    addButton.setAttribute('aria-label', 'Add more authors')
+    const addIcon = slide.ownerDocument.createElement('icon-lucide-plus')
+    addIcon.setAttribute('slot', 'left-icon')
+    addIcon.setAttribute('aria-hidden', 'true')
+    addButton.appendChild(addIcon)
+    addButton.appendChild(slide.ownerDocument.createTextNode('Add more'))
+    addButton.addEventListener('click', () => addControl.click())
+    headingRow.appendChild(addButton)
   }
 }
 
@@ -769,6 +821,7 @@ export const schedulePane = {
             detailsDoc,
             complainIfBad
           )
+          if (f === 0) styleAuthorFields(slide)
           annotateRenderedForm(slide, f === 0)
 
           // Some stores end up with form2's ui:Options unresolved; force a usable input form.

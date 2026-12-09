@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { graph, sym } from 'rdflib'
+import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
 import { authn } from 'solid-logic'
 import { widgets } from 'solid-ui'
 import { schedulePane } from '../../src/schedule/schedulePane'
@@ -85,5 +85,55 @@ describe('schedule setup navigation', () => {
       'message',
       'Add an event title before opening the poll.'
     )
+  })
+
+  it('labels existing and newly added author fields and supports keyboard adding', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
+    vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
+    vi.spyOn(widgets, 'appendForm').mockImplementation((_dom, container, _options, _subject, form) => {
+      if (!form.value.endsWith('#form1')) return container
+      const group = container.appendChild(document.createElement('div'))
+      for (let i = 0; i < 6; i++) group.appendChild(document.createElement('div'))
+      const authors = group.appendChild(document.createElement('div'))
+      const body = authors.appendChild(document.createElement('div'))
+      const addRow = () => {
+        const row = body.appendChild(document.createElement('div'))
+        for (const label of ['Name', 'email']) {
+          const field = row.appendChild(document.createElement('div'))
+          field.className = 'formFieldName'
+          field.textContent = label
+          const value = row.appendChild(document.createElement('div'))
+          value.className = 'formFieldValue'
+          value.appendChild(document.createElement('input'))
+        }
+      }
+      addRow()
+      const add = authors.appendChild(document.createElement('div'))
+      add.textContent = 'Add author'
+      add.addEventListener('click', addRow)
+      return group
+    })
+
+    const pane = schedulePane.render(sym('https://pod.example/poll/index.ttl#this'), {
+      dom: document,
+      session: { store }
+    } as Parameters<typeof schedulePane.render>[1])
+    document.body.appendChild(pane)
+    await vi.waitFor(() => expect(pane.querySelector('.schedule-pane__authors')).not.toBeNull())
+
+    expect(pane.querySelector('.schedule-pane__authors-heading')).toHaveTextContent('Event authors')
+    const add = pane.querySelector<HTMLElement>('.schedule-pane__authors-add')
+    expect(add).toHaveAttribute('variant', 'tertiary')
+    expect(add).toHaveTextContent('Add more')
+    expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(1)
+    add?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await vi.waitFor(() => {
+      expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(2)
+      expect(pane.querySelectorAll('input[aria-label="Author email"]')).toHaveLength(2)
+    })
   })
 })
