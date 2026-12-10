@@ -7,14 +7,16 @@
 import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
 import '~icons/lucide/mail'
-import '~icons/lucide/pencil'
-import '~icons/lucide/plus'
-import '~icons/lucide/refresh-cw'
-import '~icons/lucide/user-round-pen'
 import { authn } from 'solid-logic'
-import { icons, ns, widgets, login, log, matrix, utils } from 'solid-ui'
+import { icons, ns, login, log } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
-import { graph, literal, parse, serialize, Query, st, sym, variable, type NamedNode, type Node as RdfNode, type Statement, type Variable } from 'rdflib'
+import { graph, literal, parse, serialize, st, sym, type Literal, type NamedNode, type Statement } from 'rdflib'
+import './components/schedule-section'
+import './components/schedule-navbar'
+import ScheduleInvitees, { type ScheduleInviteesForm } from './components/schedule-invitees'
+import SchedulePollResults, { type SchedulePollResultsContext } from './components/schedule-poll-results'
+import ScheduleTimeProposals, { type ScheduleTimeProposalsForm } from './components/schedule-time-proposals'
+import ScheduleDetails from './components/schedule-details'
 import formText from './formsForSchedule.ttl'
 import './schedulePane.css'
 import '../styles/utilities.css'
@@ -42,24 +44,6 @@ type MintOptions = {
   thisInstance?: NamedNode
 }
 
-type MatrixOptionsLike = {
-  set_x: RdfNode[]
-  set_y: RdfNode[]
-  cellFunction?: (cell: HTMLElement, x: RdfNode, y: RdfNode, value: NamedNode | null) => string
-}
-
-type ResponseQueryVars = {
-  time: Variable
-  author: Variable
-  value: Variable
-  resp: Variable
-  cell: Variable
-}
-
-type LoginStatusBoxLike = {
-  refresh: () => void
-}
-
 function runNextAgendaItem (agenda: AgendaTask[]): void {
   const nextTask = agenda.shift()
   if (nextTask) {
@@ -67,54 +51,67 @@ function runNextAgendaItem (agenda: AgendaTask[]): void {
   }
 }
 
-function styleAuthorFields (slide: HTMLElement): void {
-  const form = slide.firstElementChild
-  if (!form || form.children.length !== 6) return
-  const authors = form.lastElementChild as HTMLElement | null
-  const body = authors?.firstElementChild
-  if (!authors || !body) return
+type SectionOptions = {
+  title: string
+  description: string
+  icon: string
+  addLabel: string
+  addAriaLabel: string
+}
 
-  authors.classList.add('schedule-pane__authors')
-  body.classList.add('schedule-pane__authors-body')
-  const headingRow = slide.ownerDocument.createElement('div')
-  headingRow.classList.add('schedule-pane__authors-heading-row')
-  const heading = slide.ownerDocument.createElement('h4')
-  heading.classList.add('schedule-pane__authors-heading')
-  const headingIcon = slide.ownerDocument.createElement('icon-lucide-user-round-pen')
-  headingIcon.setAttribute('aria-hidden', 'true')
-  heading.appendChild(headingIcon)
-  heading.appendChild(slide.ownerDocument.createTextNode('Event authors'))
-  headingRow.appendChild(heading)
-  authors.insertBefore(headingRow, body)
-
-  const labelFields = () => {
-    Array.from(body.querySelectorAll('input')).forEach((input, index) => {
-      const label = index % 2 === 0 ? 'Author name' : 'Author email'
-      input.setAttribute('aria-label', label)
-      input.setAttribute('placeholder', label)
-    })
+function styleMultipleSection (
+  slide: HTMLElement,
+  options: SectionOptions,
+  add: () => void
+): HTMLElement {
+  const existingSection = slide.parentElement?.matches('solid-panes-schedule-section')
+    ? slide.parentElement
+    : null
+  if (existingSection) {
+    existingSection.setAttribute('description', options.description)
+    return existingSection
   }
-  labelFields()
-  new MutationObserver(labelFields).observe(body, { childList: true })
 
-  const addControl = body.nextElementSibling as HTMLElement | null
-  if (addControl) {
-    addControl.classList.add('schedule-pane__authors-generated-add')
-    addControl.setAttribute('aria-hidden', 'true')
+  const section = slide.ownerDocument.createElement('solid-panes-schedule-section')
+  section.setAttribute('title', options.title)
+  section.setAttribute('description', options.description)
+  section.setAttribute('icon', options.icon)
+  section.setAttribute('add-label', options.addLabel)
+  section.setAttribute('add-aria-label', options.addAriaLabel)
+  section.addEventListener('solid-panes-schedule-add', add)
+  section.appendChild(slide)
+  return section
+}
 
-    const addButton = slide.ownerDocument.createElement('solid-ui-button')
-    addButton.classList.add('schedule-pane__authors-add')
-    addButton.setAttribute('variant', 'tertiary')
-    addButton.setAttribute('type', 'button')
-    addButton.setAttribute('aria-label', 'Add more authors')
-    const addIcon = slide.ownerDocument.createElement('icon-lucide-plus')
-    addIcon.setAttribute('slot', 'left-icon')
-    addIcon.setAttribute('aria-hidden', 'true')
-    addButton.appendChild(addIcon)
-    addButton.appendChild(slide.ownerDocument.createTextNode('Add more'))
-    addButton.addEventListener('click', () => addControl.click())
-    headingRow.appendChild(addButton)
-  }
+function styleTimeProposalFields (slide: ScheduleTimeProposals, allDay: boolean): HTMLElement {
+  return styleMultipleSection(slide, {
+    title: 'Time proposals',
+    description: allDay
+      ? 'Suggest dates for this all-day event.'
+      : 'Suggest possible times.',
+    icon: 'calendar-days',
+    addLabel: 'Add more',
+    addAriaLabel: 'Add more time proposals'
+  }, () => slide.activateAddControl())
+}
+
+function styleInviteeFields (slide: ScheduleInvitees): HTMLElement {
+  return styleMultipleSection(slide, {
+    title: 'Invitees',
+    description: 'Invite people to respond to the availability poll.',
+    icon: 'user-round-plus',
+    addLabel: 'Add more',
+    addAriaLabel: 'Add more invitees'
+  }, () => slide.activateAddControl())
+}
+
+function styleEventDetailsSection (details: ScheduleDetails): HTMLElement {
+  const section = details.ownerDocument.createElement('solid-panes-schedule-section')
+  section.setAttribute('title', 'Event details')
+  section.setAttribute('description', 'Give participants the basic information about this event.')
+  section.setAttribute('icon', 'calendar-days')
+  section.appendChild(details)
+  return section
 }
 
 export const schedulePane = {
@@ -150,7 +147,7 @@ export const schedulePane = {
         if (settled) return
         settled = true
         agenda.length = 0
-        console.log(
+        log.debug(
           'Error in Schedule Pane: Error constructing new scheduler: ' + body
         )
         reject(new Error(body))
@@ -250,7 +247,7 @@ export const schedulePane = {
 
       let me: NamedNode | null = options.me || authn.currentUser()
       if (!me) {
-        console.log('MUST BE LOGGED IN')
+        log.debug('Schedule pane mint requested without a logged-in user')
         alert('NOT LOGGED IN')
         reject(new Error('Schedule pane requires a logged-in user'))
         return
@@ -294,7 +291,6 @@ export const schedulePane = {
         const fun = function copyItem (item: CopySpec) {
           agenda.push(function () {
             const newURI = newBase + item.local
-            console.log('Copying ' + base + item.local + ' to ' + newURI)
 
             const setThatACL = function () {
               setACL2(newURI, false, function (ok, message) {
@@ -303,7 +299,7 @@ export const schedulePane = {
                     ok,
                     'FAILED to set ACL ' + newURI + ' : ' + message
                   )
-                  console.log('FAILED to set ACL ' + newURI + ' : ' + message)
+                  log.debug('FAILED to set ACL ' + newURI + ' : ' + message)
                 } else {
                   runNextAgendaItem(agenda) // beware too much nesting
                 }
@@ -323,7 +319,7 @@ export const schedulePane = {
                 setThatACL()
               })
               .catch(err => {
-                console.log(
+                log.debug(
                   'FAILED to copy ' + base + item.local + ' : ' + err.message
                 )
                 complainIfBad(
@@ -374,7 +370,7 @@ export const schedulePane = {
                   ' : ' +
                   message
               )
-              console.log(
+              log.debug(
                 'FAILED to save new scheduler at: ' +
                   newDetailsDoc +
                   ' : ' +
@@ -426,7 +422,6 @@ export const schedulePane = {
         // give the user links to the new app
         if (settled) return
         settled = true
-        console.log('Finished minting new scheduler')
         options.newInstance = newInstance
         resolve(options)
       })
@@ -452,7 +447,6 @@ export const schedulePane = {
 
     const fetcher = kb.fetcher
     const updater = kb.updater
-    let waitingForLogin = false
 
     const thisInstance = subject
     const detailsDoc = subject.doc()
@@ -468,7 +462,6 @@ export const schedulePane = {
       'https://solidos.github.io/solid-panes/schedule/formsForSchedule.ttl'
 
     const form1 = sym(formsURI + '#form1')
-    const form2 = sym(formsURI + '#form2')
     const form3 = sym(formsURI + '#form3')
 
     parse(formText, kb, formsURI, 'text/turtle') // Load forms directly
@@ -492,31 +485,7 @@ export const schedulePane = {
       return ele
     }
 
-    const refreshCellColor = function (cell, value) {
-      const bg = kb.any(value, ns.ui('backgroundColor'))
-      if (bg) {
-        cell.classList.add('schedule-pane__cell')
-        cell.setAttribute(
-          'style',
-          'background-color: ' + bg + ';'
-        )
-      }
-    }
-
     let me: NamedNode | null = null
-
-    authn.checkUser().then(webId => {
-      me = (webId as NamedNode | null) ?? null
-
-      if (logInOutButton) {
-        logInOutButton.refresh()
-      }
-      if (webId && waitingForLogin) {
-        waitingForLogin = false
-        showAppropriateDisplay()
-      }
-    })
-    console.log('me: ' + me) // @@ curently not actually used elsewhere
 
     // //////////////////////////////  Reproduction: spawn a new instance
     //
@@ -586,24 +555,16 @@ export const schedulePane = {
 
     // ///////////////////////
 
-    const getForms = function () {
-      console.log('getforms()')
-      getDetails()
-    }
-
     const getDetails = function () {
-      console.log('getDetails()') // Looking for blank screen hang-up
       fetcher.nowOrWhenFetched(detailsDoc.uri, undefined, function (ok, body) {
-        console.log('getDetails() ok? ' + ok)
         if (!ok) return complainIfBad(ok, body)
         showAppropriateDisplay()
       })
     }
 
     const showAppropriateDisplay = function showAppropriateDisplay () {
-      console.log('showAppropriateDisplay()')
-
       authn.checkUser().then(webId => {
+        me = (webId as NamedNode | null) ?? null
         if (!webId) {
           return showSignon()
         }
@@ -636,7 +597,6 @@ export const schedulePane = {
       const signonContext = { div, dom }
       login.ensureLoggedIn(signonContext).then(context => {
         me = context.me ?? null
-        waitingForLogin = false // untested
         showAppropriateDisplay()
       })
     }
@@ -684,10 +644,6 @@ export const schedulePane = {
 
     // ///////////// The forms to configure the poll
 
-    const doneButton = dom.createElement('solid-ui-button')
-    doneButton.setAttribute('variant', 'primary')
-    doneButton.setAttribute('type', 'button')
-
     const showForms = function () {
       clearElement(naviCenter) // Remove refresh button if nec
       const div = naviMain
@@ -697,20 +653,16 @@ export const schedulePane = {
         kb.add(
           subject,
           ns.sched('allDay'),
-          literal('true', sym('http://www.w3.org/2001/XMLSchema#boolean')),
+          literal('1', sym('http://www.w3.org/2001/XMLSchema#boolean')),
           detailsDoc
         )
       }
 
-      const wizard = true
-      let currentSlide = 0
+      const doneButton = dom.createElement('solid-ui-button')
+      doneButton.setAttribute('variant', 'primary')
+      doneButton.setAttribute('type', 'button')
       let gotDoneButton = false
       const stepLabels = ['Event details', 'Time proposals', 'Invitees']
-      const wizardPanelId = 'schedule-pane-wizard-panel-' + Date.now()
-
-      const hasFormControls = function (container) {
-        return !!container.querySelector('input, select, textarea, button')
-      }
 
       const asBoolean = function (term, fallback) {
         if (!term) return fallback
@@ -720,338 +672,158 @@ export const schedulePane = {
         return fallback
       }
 
-      const renderTimeProposalFallback = function (
-        slide,
-        pendingAllDayValue?: boolean
-      ) {
+      const wizardTitle = dom.createElement('h2')
+      wizardTitle.textContent = 'Schedule an Event'
+      wizardTitle.classList.add('schedule-pane__wizard-title')
+      const sections: HTMLElement[] = []
+      const detailsSection = new ScheduleDetails()
+      detailsSection.form = {
+        subject,
+        definition: form1,
+        document: detailsDoc,
+        onError: complainIfBad,
+        onAllDayChange: saveAllDay
+      }
+      detailsSection.layout = div.closest<HTMLElement>('[data-layout]')?.dataset.layout ?? 'desktop'
+      detailsSection.allDay = asBoolean(kb.any(subject, ns.sched('allDay')), true)
+      const timeProposals = new ScheduleTimeProposals()
+      const timeProposalForm: ScheduleTimeProposalsForm = {
+        subject,
+        allDayDefinition: sym(formsURI + '#AllDayForm2'),
+        notAllDayDefinition: sym(formsURI + '#NotAllDayForm2'),
+        document: detailsDoc,
+        onError: complainIfBad
+      }
+      timeProposals.form = timeProposalForm
+      timeProposals.allDay = detailsSection.allDay
+      const invitees = new ScheduleInvitees()
+      invitees.form = {
+        subject,
+        definition: form3,
+        document: detailsDoc,
+        onError: complainIfBad
+      } satisfies ScheduleInviteesForm
+      sections.push(
+        styleEventDetailsSection(detailsSection),
+        styleTimeProposalFields(timeProposals, detailsSection.allDay),
+        styleInviteeFields(invitees)
+      )
+
+      const refreshConditionalForms = function (pendingAllDayValue?: boolean) {
         const allDayValue = pendingAllDayValue ??
-          asBoolean(kb.any(subject, ns.sched('allDay')), true)
-        const fallbackForm = kb.sym(
-          formsURI + (allDayValue ? '#AllDayForm2' : '#NotAllDayForm2')
-        )
-        widgets.appendForm(
-          document,
-          slide,
-          {},
-          subject,
-          fallbackForm,
-          detailsDoc,
-          complainIfBad
-        )
-      }
-
-      const renderConditionalForm = function (container: HTMLElement, fragment: string) {
-        clearElement(container)
-        widgets.appendForm(
-          document,
-          container,
-          {},
-          subject,
-          sym(formsURI + fragment),
-          detailsDoc,
-          complainIfBad
-        )
-        annotateRenderedForm(container)
-      }
-
-      const annotateRenderedForm = function (
-        container: HTMLElement,
-        includePrimaryFields: boolean = false
-      ) {
-        const controls = Array.from(
-          container.querySelectorAll('input, select, textarea')
-        ) as HTMLElement[]
-        controls.forEach(control => {
-          control.classList.add('schedule-pane__form-control')
-          if (control.tagName.toLowerCase() === 'textarea') {
-            control.classList.add('schedule-pane__form-control--textarea')
-          }
-        })
-
-        const borderedPanels = Array.from(
-          container.querySelectorAll('div[style*="border: 0.05em solid"]')
-        ) as HTMLElement[]
-        borderedPanels.forEach(panel => {
-          panel.classList.add('schedule-pane__panel')
-        })
-
-        const headings = Array.from(container.querySelectorAll('h3')) as HTMLElement[]
-        headings.forEach(heading => {
-          heading.classList.add('schedule-pane__form-heading')
-          const headingText = (heading.textContent || '').trim().toLowerCase()
-          if (headingText === 'time proposals') {
-            heading.classList.add('schedule-pane__form-heading--time-proposals')
-            heading.closest('.schedule-pane__panel')?.classList.add(
-              'schedule-pane__panel--time-proposals'
-            )
-          }
-        })
-
-        if (!includePrimaryFields) {
-          return
-        }
-
-        const labels = Array.from(container.querySelectorAll('.formFieldName'))
-        labels.forEach(labelElement => {
-          const row = labelElement.parentElement as HTMLElement | null
-          const labelText = (labelElement.textContent || '').trim().toLowerCase()
-          if (!row) return
-          if (labelText === 'summary' || labelText === 'location') {
-            row.classList.add('schedule-pane__field-row--compact')
-          }
-          if (labelText === 'comment') {
-            row.classList.add('schedule-pane__field-row--comment')
-          }
-        })
-
-        const commentField = container.querySelector('textarea') as HTMLTextAreaElement | null
-        const commentFieldWrapper = commentField?.parentElement as HTMLElement | null
-        const commentValueCell = commentFieldWrapper?.parentElement as HTMLElement | null
-        const commentRow = commentValueCell?.parentElement as HTMLElement | null
-        if (commentRow) {
-          commentRow.classList.add('schedule-pane__field-row--comment')
-        }
-        if (commentValueCell) {
-          commentValueCell.classList.add('schedule-pane__field-value--comment')
-        }
-      }
-
-      const unwrapSlide = function (slide: HTMLElement) {
-        const firstElement = slide.firstElementChild as HTMLElement | null
-        if (!firstElement || slide.childElementCount !== 1) {
-          return slide
-        }
-        return firstElement
-      }
-
-      if (wizard) {
-        const forms = [form1, form2, form3]
-        const slides: HTMLElement[] = []
-        const wizardTitle = dom.createElement('h2')
-        wizardTitle.textContent = 'Schedule an Event'
-        wizardTitle.classList.add('schedule-pane__wizard-title')
-        currentSlide = 0
-        for (let f = 0; f < forms.length; f++) {
-          const slide = dom.createElement('div')
-          widgets.appendForm(
-            document,
-            slide,
-            {},
-            subject,
-            forms[f],
-            detailsDoc,
-            complainIfBad
-          )
-          if (f === 0) styleAuthorFields(slide)
-          annotateRenderedForm(slide, f === 0)
-
-          // Some stores end up with form2's ui:Options unresolved; force a usable input form.
-          if (f === 1 && !hasFormControls(slide)) {
-            renderTimeProposalFallback(slide)
-            annotateRenderedForm(slide)
-          }
-
-          slides.push(unwrapSlide(slide))
-        }
-
-        const refreshConditionalForms = function (pendingAllDayValue?: boolean) {
-          const allDayValue = pendingAllDayValue ??
             asBoolean(kb.any(subject, ns.sched('allDay')), true)
-          const primaryForm = slides[0]
-          const eventSwitch = primaryForm.children[3] as HTMLElement | undefined
-          if (eventSwitch) {
-            renderConditionalForm(eventSwitch, allDayValue ? '#AllDayForm' : '#NotAllDayForm')
-          }
+        timeProposals.allDay = allDayValue
+        styleTimeProposalFields(timeProposals, allDayValue)
+      }
 
-          const timeProposalForm = slides[1]
-          clearElement(timeProposalForm)
-          renderTimeProposalFallback(timeProposalForm, allDayValue)
-          annotateRenderedForm(timeProposalForm)
-        }
+      const hasAvailabilitySelections = function () {
+        return kb.statementsMatching(
+          undefined,
+          ns.sched('availabilty'),
+          undefined,
+          resultsDoc
+        ).length > 0
+      }
 
-        const hasAvailabilitySelections = function () {
-          return kb.statementsMatching(
-            undefined,
-            ns.sched('availabilty'),
-            undefined,
-            resultsDoc
-          ).length > 0
-        }
+      function saveAllDay (allDayValue: boolean): Promise<void> {
+        const deletes = kb.statementsMatching(subject, ns.sched('allDay'), undefined, detailsDoc)
+        const inserts: Statement[] = [
+          st(subject, ns.sched('allDay'), literal(String(allDayValue), ns.xsd('boolean')), detailsDoc)
+        ]
+        const dateDatatype = sym('http://www.w3.org/2001/XMLSchema#date')
+        const dateTimeDatatype = sym('http://www.w3.org/2001/XMLSchema#dateTime')
 
-        const normalizeProposalDates = function (allDayValue: boolean) {
-          const deletes: Statement[] = []
-          const inserts: Statement[] = []
-          const dateDatatype = sym('http://www.w3.org/2001/XMLSchema#date')
-          const dateTimeDatatype = sym('http://www.w3.org/2001/XMLSchema#dateTime')
+        kb.each(subject, ns.sched('option')).forEach(option => {
+          if (option.termType !== 'NamedNode') return
+          const optionNode = option as NamedNode
+          const start = kb.any(optionNode, ns.cal('dtstart'))
+          if (!start || start.termType !== 'Literal') return
+          const startLiteral = start as Literal
 
-          kb.each(subject, ns.sched('option')).forEach(option => {
-            const start = kb.any(option as NamedNode, ns.cal('dtstart'))
-            if (!start || start.termType !== 'Literal') return
-
-            const value = start.value
-            const normalizedValue = allDayValue
-              ? value.split('T')[0]
-              : value.includes('T')
-                ? value
-                : `${value}T00:00:00`
-            const targetDatatype = allDayValue ? dateDatatype : dateTimeDatatype
-            if (
-              normalizedValue === value &&
-              start.datatype?.sameTerm(targetDatatype)
-            ) {
-              return
-            }
-
-            deletes.push(st(option, ns.cal('dtstart'), start, detailsDoc))
-            inserts.push(
-              st(
-                option,
-                ns.cal('dtstart'),
-                literal(normalizedValue, targetDatatype),
-                detailsDoc
-              )
-            )
-          })
-
-          if (deletes.length) {
-            kb.updater.update(deletes, inserts, function (_uri, success, errorBody) {
-              if (!success) {
-                complainIfBad(false, errorBody)
-              }
-            })
-          }
-        }
-
-        const allDayButton = slides[0].querySelector('button') as
-          (HTMLButtonElement & { state?: boolean; newState?: boolean }) | null
-        allDayButton?.addEventListener('click', event => {
-          const nextAllDayValue = allDayButton.state !== true
-          if (hasAvailabilitySelections()) {
-            event.preventDefault()
-            event.stopImmediatePropagation()
-            complainIfBad(
-              false,
-              'Change the all-day setting only before anyone has selected poll availability.'
-            )
+          const value = startLiteral.value
+          const normalizedValue = allDayValue
+            ? value.split('T')[0]
+            : value.includes('T')
+              ? value
+              : `${value}T00:00:00`
+          const targetDatatype = allDayValue ? dateDatatype : dateTimeDatatype
+          if (
+            normalizedValue === value &&
+              startLiteral.datatype.sameTerm(targetDatatype)
+          ) {
             return
           }
-          normalizeProposalDates(nextAllDayValue)
-          setTimeout(() => {
-            refreshConditionalForms(allDayButton.newState ?? nextAllDayValue)
-          }, 0)
-        }, true)
 
-        const refresh = function () {
-          clearElement(panel)
-          panel.appendChild(slides[currentSlide])
-          panel.setAttribute('aria-labelledby', tabs[currentSlide].id)
+          deletes.push(st(optionNode, ns.cal('dtstart'), startLiteral, detailsDoc))
+          inserts.push(
+            st(
+              optionNode,
+              ns.cal('dtstart'),
+              literal(normalizedValue, targetDatatype),
+              detailsDoc
+            )
+          )
+        })
 
-          tabs.forEach((tab, index) => {
-            const selected = index === currentSlide
-            tab.setAttribute('aria-selected', String(selected))
-            tab.tabIndex = selected ? 0 : -1
+        return new Promise((resolve, reject) => {
+          kb.updater.update(deletes, inserts, function (_uri, success, errorBody) {
+            if (success) resolve()
+            else reject(new Error(errorBody || 'Could not save the all-day setting and proposal dates.'))
           })
+        })
+      }
 
-          if (currentSlide === slides.length - 1) {
-            if (!gotDoneButton) {
-              // Only expose at last slide seen
-              naviCenter.appendChild(emailButton) // could also check data shape
-              naviCenter.appendChild(doneButton) // could also check data shape
-              gotDoneButton = true
-            }
+      detailsSection.addEventListener('solid-panes-schedule-before-all-day-change', event => {
+        if (hasAvailabilitySelections()) {
+          event.preventDefault()
+          complainIfBad(
+            false,
+            'Change the all-day setting only before anyone has selected poll availability.'
+          )
+        }
+      })
+      detailsSection.addEventListener(
+        'solid-panes-schedule-all-day-change',
+        (event: Event) => {
+          const value = (event as CustomEvent<{ value: boolean }>).detail.value
+          refreshConditionalForms(value)
+        }
+      )
+
+      const wizardElement = dom.createElement('solid-panes-schedule-navbar') as
+          HTMLElement & { labels: string[] }
+      wizardElement.labels = stepLabels
+      wizardElement.classList.add('schedule-pane__wizard-panel')
+      const setActiveSection = (index: number) => {
+        sections.forEach((section, sectionIndex) => {
+          const scheduleSection = section as HTMLElement & {
+            active: boolean
+            tabId: string
+          }
+          scheduleSection.active = sectionIndex === index
+          scheduleSection.tabId = `schedule-navbar-tab-${sectionIndex}`
+        })
+      }
+      setActiveSection(0)
+      wizardElement.addEventListener(
+        'solid-panes-schedule-slide-change',
+        (event: Event) => {
+          const index = (event as CustomEvent<{ index: number }>).detail.index
+          setActiveSection(index)
+          if (index === sections.length - 1 && !gotDoneButton) {
+            naviCenter.appendChild(emailButton)
+            naviCenter.appendChild(doneButton)
+            gotDoneButton = true
           }
         }
-        const tabs = stepLabels.map((label, index) => {
-          const tab = dom.createElement('button')
-          tab.id = wizardPanelId + '-tab-' + index
-          tab.setAttribute('type', 'button')
-          tab.setAttribute('role', 'tab')
-          tab.setAttribute('aria-selected', 'false')
-          tab.setAttribute('aria-controls', wizardPanelId)
-          tab.textContent = label
-          tab.classList.add('schedule-pane__tab')
-          tab.addEventListener('click', function () {
-            currentSlide = index
-            refresh()
-          })
-          tab.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              currentSlide = index
-              refresh()
-              tab.focus()
-              return
-            }
-            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-              return
-            }
-            event.preventDefault()
-            const direction = event.key === 'ArrowLeft' || event.key === 'Home' ? -1 : 1
-            const nextIndex =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? tabs.length - 1
-                  : (index + direction + tabs.length) % tabs.length
-            tabs[nextIndex].focus()
-          })
-          return tab
-        })
-        const tabList = dom.createElement('nav')
-        tabList.classList.add('schedule-pane__tabs')
-        tabList.setAttribute('role', 'tablist')
-        tabList.setAttribute('aria-label', 'Schedule setup')
-        tabs.forEach(tab => tabList.appendChild(tab))
-        const panel = dom.createElement('div')
-        panel.id = wizardPanelId
-        panel.setAttribute('role', 'tabpanel')
-        panel.setAttribute('tabindex', '0')
-        panel.classList.add('schedule-pane__wizard-panel')
-        clearElement(naviMain)
-        naviMain.appendChild(wizardTitle)
-        naviMain.appendChild(tabList)
-        naviMain.appendChild(panel)
-        clearElement(naviLeft)
-        clearElement(naviCenter)
-        clearElement(naviRight)
-
-        refresh()
-      } else {
-        // not wizard one big form
-        // @@@ create the initial config doc if not exist
-        const table = div.appendChild(dom.createElement('table'))
-        widgets.appendForm(
-          document,
-          table,
-          {},
-          subject,
-          form1,
-          detailsDoc,
-          complainIfBad
-        )
-        annotateRenderedForm(table, true)
-        widgets.appendForm(
-          document,
-          table,
-          {},
-          subject,
-          form2,
-          detailsDoc,
-          complainIfBad
-        )
-        annotateRenderedForm(table)
-        widgets.appendForm(
-          document,
-          table,
-          {},
-          subject,
-          form3,
-          detailsDoc,
-          complainIfBad
-        )
-        annotateRenderedForm(table)
-        naviCenter.appendChild(doneButton) // could also check data shape
-      }
+      )
+      clearElement(naviMain)
+      naviMain.appendChild(wizardTitle)
+      naviMain.appendChild(wizardElement)
+      sections.forEach(section => naviMain.appendChild(section))
+      clearElement(naviLeft)
+      clearElement(naviCenter)
+      clearElement(naviRight)
       // @@@  link config to results
 
       const insertables: Statement[] = []
@@ -1104,10 +876,12 @@ export const schedulePane = {
         if (new Set(inviteeEmails).size !== inviteeEmails.length) {
           return 'Remove duplicate invitee emails before opening the poll.'
         }
-        if (Array.from(document.querySelectorAll('input, select, textarea')).some(control =>
-          (control as HTMLInputElement).disabled &&
-          (control as HTMLElement).closest('.schedule-pane') !== null
-        )) {
+        const detailsControls = naviMain.querySelector('solid-panes-schedule-details')
+          ?.shadowRoot?.querySelectorAll('input, select, textarea, .schedule-pane__all-day-toggle') ?? []
+        if (Array.from([
+          ...div.querySelectorAll('input, select, textarea'),
+          ...detailsControls
+        ]).some(control => (control as HTMLInputElement).disabled)) {
           return 'Wait for the current form changes to finish saving before opening the poll.'
         }
         return null
@@ -1178,7 +952,6 @@ export const schedulePane = {
             )
           // @@ assumed there is a data browser
 
-          console.log('Mail: ' + mailto)
           window.location.href = mailto
         },
         false
@@ -1189,9 +962,8 @@ export const schedulePane = {
     function getResults () {
       fetcher.nowOrWhenFetched(resultsDoc.uri, undefined, (ok, body, response) => {
         if (!ok) {
-          if (response.status === 404) {
+          if (response?.status === 404) {
             // /  Check explicitly for 404 error
-            console.log('Initializing details file ' + resultsDoc)
             updater.put(resultsDoc, [], 'text/turtle', function (
               uri2,
               ok,
@@ -1208,7 +980,7 @@ export const schedulePane = {
                     ' : ' +
                     message
                 )
-                console.log(
+                log.debug(
                   'FAILED to craete results file at: ' +
                     resultsDoc.uri +
                     ' : ' +
@@ -1229,248 +1001,26 @@ export const schedulePane = {
     }
 
     function showResults () {
-      //       Now the form for responsing to the poll
-      //
-
-      const title = kb.any(invitation, ns.cal('summary'))
-      const comment = kb.any(invitation, ns.cal('comment'))
-      const location = kb.any(invitation, ns.cal('location'))
-      const div = naviMain
-      if (title) div.appendChild(dom.createElement('h3')).textContent = title.value
-      if (location) {
-        div.appendChild(dom.createElement('address')).textContent =
-          location.value
-      }
-      if (comment) {
-        div.appendChild(dom.createElement('p')).textContent = comment.value
-      }
-      const author = kb.any(invitation, ns.dc('author')) as NamedNode | null
-      if (author) {
-        const authorName = kb.any(author, ns.foaf('name'))
-        if (authorName) {
-          div.appendChild(dom.createElement('p')).textContent = authorName.value
-        }
-      }
-
-      const query = new Query('Responses', 0)
-      const v = {} as ResponseQueryVars
-      v.time = variable('time')
-      v.author = variable('author')
-      v.value = variable('value')
-      v.resp = variable('resp')
-      v.cell = variable('cell')
-      query.vars.push(v.time, v.author, v.value, v.resp, v.cell)
-      query.pat.add(invitation, ns.sched('response'), v.resp)
-      query.pat.add(v.resp, ns.dc('author'), v.author)
-      query.pat.add(v.resp, ns.sched('cell'), v.cell)
-      query.pat.add(v.cell, ns.sched('availabilty'), v.value)
-      query.pat.add(v.cell, ns.cal('dtstart'), v.time)
-
-      // Sort by by person @@@
-
-      const options: MatrixOptionsLike = { set_x: [], set_y: [] }
-      options.set_x = kb.each(subject, ns.sched('option')) as RdfNode[] // @@@@@ option -> dtstart in future
-      options.set_x = options.set_x.map(function (opt) {
-        return kb.any(opt as NamedNode, ns.cal('dtstart'))
-      }).filter(function (time) {
-        return !!time
-      })
-
-      options.set_y = kb.each(subject, ns.sched('response')) as RdfNode[]
-      options.set_y = options.set_y.map(function (resp) {
-        return kb.any(resp as NamedNode, ns.dc('author'))
-      }).filter(function (author) {
-        return !!author
-      })
-
-      const possibleTimes = kb
-        .each(invitation, ns.sched('option'))
-        .map(function (opt) {
-          return kb.any(opt as NamedNode, ns.cal('dtstart'))
-        })
-        .filter(function (time) {
-          return !!time
-        })
-
-      const displayTheMatrix = function () {
-        const matrixElement = div.appendChild(
-          matrix.matrixForQuery(
-            dom,
-            query,
-            v.time,
-            v.author,
-            v.value,
-            options,
-            function () {}
-          )
-        )
-
-        matrixElement.setAttribute('class', 'matrix')
-
-        const refreshButton = dom.createElement('solid-ui-button')
-        refreshButton.setAttribute('variant', 'ghost')
-        refreshButton.setAttribute('type', 'button')
-        refreshButton.setAttribute('aria-label', 'Refresh responses')
-        refreshButton.setAttribute('title', 'Refresh responses')
-        const refreshIcon = dom.createElement('icon-lucide-refresh-cw')
-        refreshIcon.setAttribute('slot', 'icon')
-        refreshIcon.setAttribute('aria-hidden', 'true')
-        refreshButton.appendChild(refreshIcon)
-        refreshButton.addEventListener(
-          'click',
-          function (_e) {
-            refreshButton.setAttribute('disabled', '')
-            kb.fetcher.refresh(resultsDoc, function (ok, body) {
-              if (!ok) {
-                console.log('Cant refresh matrix' + body)
-                refreshButton.removeAttribute('disabled')
-              } else {
-                matrixElement.refresh()
-                refreshButton.removeAttribute('disabled')
-              }
-            })
-          },
-          false
-        )
-
-        clearElement(naviCenter)
-        naviCenter.appendChild(refreshButton)
-      }
-
-      const dataPointForNT: Record<string, NamedNode> = {}
-
-      const loginContext = { div: naviCenter, dom }
-      login.ensureLoggedIn(loginContext).then(context => {
-        const me = context.me
-        if (!me) {
-          return
-        }
-        const doc = resultsDoc
-        options.set_y = options.set_y.filter(function (z) {
-          return !z.sameTerm(me)
-        })
-        options.set_y.push(me) // Put me on the end
-
-        options.cellFunction = function (cell, x, y, value) {
-          if (value !== null) {
-            kb.fetcher.nowOrWhenFetched(
-              value.uri.split('#')[0],
-              undefined,
-              function (ok, _error) {
-                if (ok) refreshCellColor(cell, value)
-              }
-            )
-          }
-          if (y.sameTerm(me)) {
-            const callbackFunction = function () {
-              refreshCellColor(cell, value)
-              return ''
-            } //  @@ may need that
-            const selectOptions = {}
-            const predicate = ns.sched('availabilty')
-            if (!x) return ''
-            const cellSubject = dataPointForNT[x.toNT()]
-            const selector = widgets.makeSelectForOptions(
-              dom,
-              kb,
-              cellSubject,
-              predicate,
-              possibleAvailabilities,
-              selectOptions,
-              resultsDoc,
-              callbackFunction
-            )
-            cell.appendChild(selector)
-          } else if (value !== null) {
-            cell.textContent = utils.label(value)
-          }
-          return ''
-        }
-
-        const responses = kb.each(invitation, ns.sched('response'))
-        let myResponse: NamedNode | null = null
-        responses.forEach(function (r) {
-          if (kb.holds(r, ns.dc('author'), me)) {
-            myResponse = r as NamedNode
-          }
-        })
-
-        const insertables: Statement[] = [] // list of statements to be stored
-
-        const id = widgets.newThing(doc).uri
-        if (myResponse === null) {
-          myResponse = sym(id + '_response')
-          insertables.push(
-            st(invitation, ns.sched('response'), myResponse, doc)
-          )
-          insertables.push(st(myResponse, ns.dc('author'), me, doc))
-        } else {
-          const dps = kb.each(myResponse, ns.sched('cell'))
-          dps.forEach(function (dataPoint) {
-            const time = kb.any(dataPoint as NamedNode, ns.cal('dtstart'))
-            if (!time) return
-            dataPointForNT[time.toNT()] = dataPoint as NamedNode
-          })
-        }
-        for (let j = 0; j < possibleTimes.length; j++) {
-          const possibleTime = possibleTimes[j]
-          if (!possibleTime) continue
-          if (dataPointForNT[possibleTime.toNT()]) continue
-          const dataPoint = sym(id + '_' + j)
-          insertables.push(
-            st(myResponse, ns.sched('cell'), dataPoint, doc)
-          )
-          insertables.push(
-            st(dataPoint, ns.cal('dtstart'), possibleTime, doc)
-          ) // @@
-          dataPointForNT[possibleTime.toNT()] = dataPoint
-        }
-        if (insertables.length) {
-          kb.updater.update([], insertables, function (
-            uri,
-            success,
-            errorBody
-          ) {
-            if (!success) {
-              complainIfBad(success, errorBody)
-            } else {
-              displayTheMatrix()
-            }
-          })
-        } else {
-          // no insertables
-          displayTheMatrix()
-        }
-      }) // @@@@ end of .then
-
-      // If I made this in the first place, allow me to edit it.
-      // @@ optionally -- allows others to if according to original
-      const instanceCreator = kb.any(subject, ns.foaf('maker')) // owner?
-      if (!instanceCreator || !me || instanceCreator.sameTerm(me)) {
-        const editButton = dom.createElement('solid-ui-button')
-        editButton.setAttribute('variant', 'ghost')
-        editButton.setAttribute('type', 'button')
-        editButton.setAttribute('aria-label', 'Edit poll')
-        editButton.setAttribute('title', 'Edit poll')
-        const editIcon = dom.createElement('icon-lucide-pencil')
-        editIcon.setAttribute('slot', 'icon')
-        editIcon.setAttribute('aria-hidden', 'true')
-        editButton.appendChild(editIcon)
-        editButton.addEventListener(
-          'click',
-          function (_e) {
-            clearElement(div)
-            showForms()
-          },
-          false
-        )
-        clearElement(naviLeft)
-        naviLeft.appendChild(editButton)
-      }
-
-      clearElement(naviRight)
-      naviRight.appendChild(newInstanceButton())
-    } // showResults
+      const instanceCreator = kb.any(subject, ns.foaf('maker'))
+      const pollResults = new SchedulePollResults()
+      pollResults.context = {
+        dom,
+        kb,
+        invitation,
+        subject,
+        resultsDoc,
+        possibleAvailabilities,
+        canEdit: !instanceCreator || !me || instanceCreator.sameTerm(me),
+        newInstanceButton,
+        onEdit: () => {
+          clearElement(naviMain)
+          showForms()
+        },
+        onError: complainIfBad
+      } satisfies SchedulePollResultsContext
+      clearElement(naviMain)
+      naviMain.appendChild(pollResults)
+    }
 
     const div = dom.createElement('div')
     div.classList.add('schedule-pane')
@@ -1478,7 +1028,6 @@ export const schedulePane = {
     const structure = div.appendChild(dom.createElement('table')) // @@ make responsive style
     structure.classList.add('schedule-pane__table')
 
-    const logInOutButton: LoginStatusBoxLike | null = null
     const naviTop = structure.appendChild(dom.createElement('tr'))
     const naviMain = naviTop.appendChild(dom.createElement('td'))
     naviMain.classList.add('schedule-pane__main-cell')
@@ -1490,9 +1039,8 @@ export const schedulePane = {
     const naviCenter = naviMenu.appendChild(dom.createElement('td'))
     const naviRight = naviMenu.appendChild(dom.createElement('td'))
 
-    getForms()
+    getDetails()
 
     return div
-  } // render
-} // property list
-// ends
+  }
+}

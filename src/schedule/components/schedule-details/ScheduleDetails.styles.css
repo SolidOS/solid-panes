@@ -1,0 +1,277 @@
+:host {
+  display: block;
+
+  .formFieldName {
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .formFieldName a {
+    color: inherit !important;
+  }
+
+  .formFieldValue {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  input,
+  textarea,
+  select {
+    box-sizing: border-box;
+    min-width: 0;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #ffffff) !important;
+    color: var(--solid-ui-color-gray-700, #364153) !important;
+    font-size: inherit;
+  }
+
+  .formFieldValue > input,
+  .formFieldValue > select,
+  .formFieldValue > textarea {
+    flex: 1 1 auto;
+  }
+
+  .summary > div,
+  .location > div {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 5px;
+  }
+
+  .summary .formFieldName,
+  .location .formFieldName {
+    width: auto !important;
+    padding: 0 !important;
+  }
+
+  .all-day button {
+    position: relative;
+    display: block;
+    width: 80px;
+    height: 40px !important;
+    min-width: 80px;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: transparent !important;
+    font-size: 0 !important;
+    line-height: 0;
+    box-shadow: none !important;
+    background: var(--solid-ui-color-gray-300, #d1d5dc) !important;
+    transition: background-color 160ms ease;
+  }
+
+  .all-day button::before {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--solid-ui-color-white, #ffffff);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 20%);
+    content: '';
+    transition: left 160ms ease;
+  }
+
+  .all-day button[aria-pressed='true'] {
+    background: var(--solid-ui-color-primary, #6c5ce7) !important;
+  }
+
+  .all-day button[aria-pressed='true']::before {
+    left: 44px;
+  }
+
+  .all-day button:focus-visible {
+    outline: 2px solid var(--solid-ui-color-primary, #6c5ce7);
+    outline-offset: 3px;
+  }
+
+  .all-day button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  .authors {
+    margin-top: 24px;
+    border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 5px;
+  }
+
+  .authors header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+  }
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-md, 1rem);
+    font-weight: 600;
+  }
+
+  icon-lucide-user-round-pen {
+    width: 20px;
+    height: 20px;
+    color: var(--solid-ui-color-gray-500, #6a7282);
+  }
+
+  solid-ui-button {
+    flex: 0 0 auto;
+  }
+
+  icon-lucide-plus {
+    width: 16px;
+    height: 16px;
+  }
+
+  .author-fields > div > div:first-child {
+    counter-reset: schedule-author;
+  }
+
+  .author-fields > div > div:first-child > div {
+    display: grid !important;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 24px;
+    align-items: end;
+    gap: 12px;
+    padding: 8px 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    counter-increment: schedule-author;
+  }
+
+  .author-fields > div > div:first-child > div::before {
+    content: counter(schedule-author);
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 4px;
+    border-radius: 50%;
+    background: var(--solid-ui-color-gray-100, #f3f4f6);
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  .author-fields div:has(> .formFieldName) {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0;
+  }
+
+  .author-fields div:has(> .formFieldName):nth-child(1) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .author-fields div:has(> .formFieldName):nth-child(2) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .author-fields .formFieldName {
+    display: none !important;
+  }
+
+  .author-fields .formFieldValue {
+    width: 100%;
+  }
+
+  .author-fields input {
+    width: 100%;
+    margin: 0 !important;
+  }
+
+  .author-fields [data-testid='deleteButtonWithCheck'] {
+    grid-column: 4;
+    grid-row: 1;
+    width: 18px !important;
+    height: 18px !important;
+    align-self: center;
+    justify-self: center;
+    margin: 0 !important;
+    cursor: pointer;
+  }
+
+  .author-fields div[style*='position: relative'] {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .author-fields div:has(> img[src*='noun_19460_green']) {
+    display: none !important;
+  }
+
+  @media (max-width: 1024px) {
+    .comment > div {
+      display: flex !important;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .comment > div > div:first-child {
+      width: auto !important;
+      min-width: 72px;
+      flex: 0 1 96px;
+    }
+
+    .comment > div > div:last-child {
+      min-width: 0;
+      flex: 1 1 320px;
+      width: auto;
+      padding-right: 4px;
+      box-sizing: border-box;
+    }
+
+    .comment textarea {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 3px 0 0 !important;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .author-fields > div > div:first-child > div {
+      grid-template-columns: 32px minmax(0, 1fr) 24px;
+    }
+
+    .author-fields div:has(> .formFieldName):nth-child(2) {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .author-fields [data-testid='deleteButtonWithCheck'],
+    .author-fields div[style*='position: relative'] {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+}
+
+:host([layout='mobile']) {
+  .author-fields > div > div:first-child > div {
+    grid-template-columns: 32px minmax(0, 1fr) 24px;
+  }
+
+  .author-fields div:has(> .formFieldName):nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .author-fields [data-testid='deleteButtonWithCheck'],
+  .author-fields div[style*='position: relative'] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
