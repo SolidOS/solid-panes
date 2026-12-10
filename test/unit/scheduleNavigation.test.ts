@@ -4,6 +4,7 @@ import { authn } from 'solid-logic'
 import { login, matrix, ns, widgets } from 'solid-ui'
 import { schedulePane } from '../../src/schedule/schedulePane'
 import SchedulePollResults from '../../src/schedule/components/schedule-poll-results/SchedulePollResults'
+import type ScheduleHeader from '../../src/schedule/components/schedule-header/ScheduleHeader'
 
 vi.mock('solid-ui', async importOriginal => {
   const original = await importOriginal<typeof import('solid-ui')>()
@@ -40,24 +41,34 @@ describe('schedule setup navigation', () => {
       session: { store }
     } as Parameters<typeof schedulePane.render>[1])
     document.body.appendChild(pane)
-    const wizard = () => pane.querySelector('solid-panes-schedule-navbar')
-    const tabs = () => wizard()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    await vi.waitFor(() => expect(wizard()).not.toBeNull())
+    const navbar = () => pane.querySelector('solid-panes-schedule-navbar')
+    const tabs = () => navbar()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    await vi.waitFor(() => expect(navbar()).not.toBeNull())
     await vi.waitFor(() => {
-      const wizardTabs = tabs()
-      expect(wizardTabs).not.toBeUndefined()
-      expect(wizardTabs).toHaveLength(3)
+      const scheduleTabs = tabs()
+      expect(scheduleTabs).not.toBeUndefined()
+      expect(scheduleTabs).toHaveLength(3)
     })
 
-    const title = pane.querySelector('.schedule-pane__wizard-title')
-    const wizardTabs = tabs()
+    const headerComponent = pane.querySelector('solid-panes-schedule-header')
+    const title = headerComponent?.shadowRoot?.querySelector('h2')
+    const header = headerComponent?.shadowRoot?.querySelector('header')
+    const scheduleTabs = tabs()
     expect(title).toHaveTextContent('Schedule an Event')
-    expect(title?.nextElementSibling).toBe(wizard())
-    expect(wizardTabs).toHaveLength(3)
-    if (!wizardTabs) throw new Error('Wizard tabs are missing')
+    expect(header?.querySelector('icon-lucide-calendar-check-2')).toHaveAttribute('aria-hidden', 'true')
+    expect(header).toContainElement(title)
+    expect(title?.parentElement).toBe(header?.querySelector('p')?.parentElement)
+    expect(headerComponent?.nextElementSibling).toBe(navbar())
+    const previewButton = Array.from(
+      headerComponent?.shadowRoot?.querySelectorAll('solid-ui-button') ?? []
+    ).find(button => button.textContent?.includes('Preview poll'))
+    expect(previewButton).not.toBeNull()
+    expect(previewButton?.querySelector('icon-lucide-eye')).not.toBeNull()
+    expect(scheduleTabs).toHaveLength(3)
+    if (!scheduleTabs) throw new Error('Schedule tabs are missing')
     const details = pane.querySelector('solid-panes-schedule-details')
     const firstInput = details?.shadowRoot?.querySelector<HTMLInputElement>('input[aria-label="eventTitle"]')
-    expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(scheduleTabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(firstInput).not.toBeNull()
     if (!firstInput) throw new Error('First form is missing')
     const sections = () => pane.querySelectorAll<HTMLElement>('[role="tabpanel"]')
@@ -67,6 +78,9 @@ describe('schedule setup navigation', () => {
     expect(details?.shadowRoot?.querySelector('slot')).toBeNull()
     expect(sections()[0].shadowRoot?.querySelectorAll('header')).toHaveLength(1)
     expect(sections()[0].shadowRoot?.querySelector('h3')).toHaveTextContent('Event details')
+    expect(sections()[0].shadowRoot?.querySelector('h3')?.parentElement).toBe(
+      sections()[0].shadowRoot?.querySelector('p')?.parentElement
+    )
     expect(sections()[0]).not.toHaveAttribute('hidden')
     expect(sections()[1]).toHaveAttribute('hidden')
     expect(sections()[2]).toHaveAttribute('hidden')
@@ -74,23 +88,23 @@ describe('schedule setup navigation', () => {
     expect(sections()[2].querySelector('solid-panes-schedule-invitees')).not.toBeNull()
     firstInput.value = 'Draft'
 
-    wizardTabs[1].click()
-    await vi.waitFor(() => expect(wizardTabs[1]).toHaveAttribute('aria-selected', 'true'))
-    expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'false')
-    expect(wizardTabs[0]).toHaveAttribute('tabindex', '-1')
+    scheduleTabs[1].click()
+    await vi.waitFor(() => expect(scheduleTabs[1]).toHaveAttribute('aria-selected', 'true'))
+    expect(scheduleTabs[0]).toHaveAttribute('aria-selected', 'false')
+    expect(scheduleTabs[0]).toHaveAttribute('tabindex', '-1')
     expect(sections()[0]).toHaveAttribute('hidden')
     expect(sections()[1]).not.toHaveAttribute('hidden')
     expect(sections()[2]).toHaveAttribute('hidden')
     expect(pane.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
     expect(pane.querySelector('[role="tabpanel"]:not([hidden])')).toHaveAttribute(
       'aria-labelledby',
-      wizardTabs[1].id
+      scheduleTabs[1].id
     )
     expect(pane.querySelector('input[aria-label="AllDayForm2"]')).not.toBeNull()
 
-    wizardTabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
-    await vi.waitFor(() => expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'true'))
-    expect(wizard()?.shadowRoot?.activeElement).toBe(wizardTabs[0])
+    scheduleTabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await vi.waitFor(() => expect(scheduleTabs[0]).toHaveAttribute('aria-selected', 'true'))
+    expect(navbar()?.shadowRoot?.activeElement).toBe(scheduleTabs[0])
     expect(pane.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
     expect(details?.closest('[role="tabpanel"]')).not.toHaveAttribute('hidden')
     expect(details?.shadowRoot?.querySelector<HTMLInputElement>('input[aria-label="eventTitle"]')).toBe(firstInput)
@@ -110,25 +124,20 @@ describe('schedule setup navigation', () => {
       session: { store }
     } as Parameters<typeof schedulePane.render>[1])
     document.body.appendChild(pane)
-    const wizard = () => pane.querySelector('solid-panes-schedule-navbar')
-    const tabs = () => wizard()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    await vi.waitFor(() => expect(wizard()).not.toBeNull())
+    const navbar = () => pane.querySelector('solid-panes-schedule-navbar')
+    const tabs = () => navbar()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    await vi.waitFor(() => expect(navbar()).not.toBeNull())
     await vi.waitFor(() => {
-      const wizardTabs = tabs()
-      expect(wizardTabs).not.toBeUndefined()
-      expect(wizardTabs).toHaveLength(3)
+      const scheduleTabs = tabs()
+      expect(scheduleTabs).not.toBeUndefined()
+      expect(scheduleTabs).toHaveLength(3)
     })
 
     tabs()?.[2]?.click()
-    const doneButton = Array.from(
-      pane.querySelectorAll<HTMLElement>('solid-ui-button')
-    ).find(button => button.textContent?.includes('Go to poll'))
+    const doneButton = pane.querySelector('solid-panes-schedule-header')
+      ?.shadowRoot?.querySelector<HTMLElement>('solid-ui-button')
     expect(doneButton).not.toBeNull()
-    doneButton?.click()
-    expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
-      'message',
-      'Add an event title before opening the poll.'
-    )
+    expect(doneButton).toHaveAttribute('disabled')
   })
 
   it('uses the current proposal form for Add more after changing all-day mode', async () => {
@@ -355,12 +364,20 @@ describe('schedule setup navigation', () => {
       const navbar = pane.querySelector('solid-panes-schedule-navbar')
       await vi.waitFor(() => expect(navbar?.shadowRoot?.querySelectorAll('[role="tab"]')).toHaveLength(3))
       navbar?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2].click()
-      await vi.waitFor(() => expect(pane.querySelector('solid-ui-button[variant="primary"]')).not.toBeNull())
+      const previewButton = () => pane.querySelector('solid-panes-schedule-header')
+        ?.shadowRoot?.querySelector<HTMLElement>('solid-ui-button[aria-label="Preview poll"]')
+      await vi.waitFor(() => expect(previewButton()).not.toBeNull())
+      expect(previewButton()).not.toHaveAttribute('disabled')
+      const header = pane.querySelector('solid-panes-schedule-header') as ScheduleHeader
       fetched.mockClear()
-      pane.querySelector<HTMLElement>('solid-ui-button[variant="primary"]')?.click()
+      previewButton()?.click()
       await vi.waitFor(() => expect(pane.querySelector('.matrix')).not.toBeNull())
       expect(fetched.mock.calls.filter(([uri]) => uri === 'https://pod.example/poll/results.ttl')).toHaveLength(1)
       expect(pane.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1)
+      const updateOldHeader = vi.spyOn(header, 'previewDisabled', 'set')
+      pane.querySelector('.schedule-pane__main-cell')?.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+      expect(updateOldHeader).not.toHaveBeenCalled()
     }
   })
 

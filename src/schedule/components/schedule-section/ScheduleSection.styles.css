@@ -20,13 +20,15 @@
   }
 
   header > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 4px;
     min-width: 0;
   }
 
   h3 {
-    display: flex;
-    align-items: center;
-    gap: 16px;
     margin: 0;
     color: var(--solid-ui-color-gray-800, #101828);
     font-size: var(--solid-ui-font-size-xl, 1.25rem);
@@ -42,8 +44,10 @@
   }
 
   p {
-    margin: 8px 0 0;
+    grid-column: 2;
+    margin: 0;
     color: var(--solid-ui-color-gray-400, #99a1af);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
   solid-ui-button icon-lucide-plus {
