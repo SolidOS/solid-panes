@@ -1,0 +1,169 @@
+import { html, nothing, type PropertyValues } from 'lit'
+import { customElement, property } from 'lit/decorators.js'
+import { guard } from 'lit/directives/guard.js'
+import { sym, type NamedNode } from 'rdflib'
+import { WebComponent, widgets } from 'solid-ui'
+
+import 'solid-ui/components/button'
+import '~icons/lucide/plus'
+import '~icons/lucide/user-round-pen'
+import styles from './ScheduleDetails.styles.css'
+
+export type ScheduleDetailsForm = {
+  subject: NamedNode
+  definition: NamedNode
+  document: NamedNode
+  onError: (ok: boolean, message: string) => void
+  onAllDayChange: (value: boolean) => Promise<void>
+}
+
+export type ScheduleAllDayChangeDetail = {
+  value: boolean
+}
+
+@customElement('solid-panes-schedule-details')
+export default class ScheduleDetails extends WebComponent {
+  static styles = styles
+
+  @property({ attribute: false })
+  accessor form: ScheduleDetailsForm | undefined
+
+  @property({ reflect: true })
+  accessor layout = 'desktop'
+
+  @property({ type: Boolean, attribute: 'all-day', reflect: true })
+  accessor allDay = true
+
+  private authorsObserver?: MutationObserver
+  @property({ state: true })
+  private accessor savingAllDay = false
+
+  connectedCallback () {
+    super.connectedCallback()
+    this.updateComplete.then(() => {
+      if (this.isConnected) this.observeAuthors()
+    })
+  }
+
+  disconnectedCallback () {
+    this.authorsObserver?.disconnect()
+    super.disconnectedCallback()
+  }
+
+  updated (changed: PropertyValues<this>) {
+    if (changed.has('form')) this.observeAuthors()
+  }
+
+  private renderField (fragment: string, className: string) {
+    return guard([this.form, fragment], () => {
+      if (!this.form) return nothing
+      const container = this.ownerDocument.createElement('div')
+      container.className = className
+      widgets.appendForm(
+        this.ownerDocument,
+        container,
+        {},
+        this.form.subject,
+        sym(`${this.form.definition.doc().uri}#${fragment}`),
+        this.form.document,
+        this.form.onError
+      )
+      return container
+    })
+  }
+
+  private labelAuthors = () => {
+    this.renderRoot.querySelectorAll('.author-fields input').forEach((input, index) => {
+      const label = index % 2 === 0 ? 'Author name' : 'Author email'
+      input.setAttribute('aria-label', label)
+      input.setAttribute('placeholder', label)
+    })
+  }
+
+  private observeAuthors () {
+    this.authorsObserver?.disconnect()
+    const authors = this.renderRoot.querySelector('.author-fields')
+    if (!authors) return
+    this.labelAuthors()
+    this.authorsObserver ??= new MutationObserver(this.labelAuthors)
+    this.authorsObserver.observe(authors, { childList: true, subtree: true })
+  }
+
+  // Forward to Solid-UI's generated Add control because Multiple exposes no stable hook.
+  private addAuthor = () => {
+    this.renderRoot.querySelector<HTMLElement>(
+      '.author-fields img[src*="noun_19460_green"]'
+    )?.parentElement?.click()
+  }
+
+  private changeAllDay = async () => {
+    const form = this.form
+    if (!form || this.savingAllDay) return
+    const nextValue = !this.allDay
+    const allowed = this.dispatchEvent(new CustomEvent<ScheduleAllDayChangeDetail>(
+      'solid-panes-schedule-before-all-day-change',
+      {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        detail: { value: nextValue }
+      }
+    ))
+    if (!allowed) return
+    this.savingAllDay = true
+    try {
+      await form.onAllDayChange(nextValue)
+      this.allDay = nextValue
+      this.dispatchEvent(new CustomEvent<ScheduleAllDayChangeDetail>(
+        'solid-panes-schedule-all-day-change',
+        {
+          bubbles: true,
+          composed: true,
+          detail: { value: nextValue }
+        }
+      ))
+    } catch (error) {
+      form.onError(false, error instanceof Error ? error.message : String(error))
+    } finally {
+      this.savingAllDay = false
+    }
+  }
+
+  render () {
+    return html`
+      ${this.renderField('eventTitle', 'summary')}
+      ${this.renderField('eventLocation', 'location')}
+      <div class="all-day">
+        <span class="formFieldName">All Day</span>
+        <button
+          class="schedule-pane__all-day-toggle"
+          type="button"
+          aria-label="All Day"
+          aria-pressed=${this.allDay}
+          ?disabled=${this.savingAllDay}
+          @click=${this.changeAllDay}>
+          All Day
+        </button>
+      </div>
+      ${this.renderField(this.allDay ? 'AllDayForm' : 'NotAllDayForm', 'duration')}
+      ${this.renderField('eventComment', 'comment')}
+      <section class="authors">
+        <header>
+          <h4>
+            <icon-lucide-user-round-pen aria-hidden="true"></icon-lucide-user-round-pen>
+            Event authors
+          </h4>
+          <solid-ui-button
+            variant="tertiary"
+            type="button"
+            aria-label="Add more authors"
+            @click=${this.addAuthor}>
+            <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
+            Add more
+          </solid-ui-button>
+        </header>
+        ${this.renderField('eventAuthor', 'author-fields')}
+      </section>
+    `
+  }
+}

@@ -41,7 +41,7 @@ const flattenPlugins = async (input: unknown): Promise<ConcretePlugin[]> => {
 
 const plugins = (await flattenPlugins(
     solidPane({
-        litDecoratorPaths: ['src/components'],
+        litDecoratorPaths: ['src/components', 'src/schedule'],
         sandbox: {
             subject: 'https://testingsolidos.solidcommunity.net/profile/card#me',
             entry: './src/dev.ts',

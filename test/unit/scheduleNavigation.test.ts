@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Fetcher, graph, sym, UpdateManager } from 'rdflib'
+import { Fetcher, graph, literal, sym, UpdateManager } from 'rdflib'
 import { authn } from 'solid-logic'
-import { widgets } from 'solid-ui'
+import { login, matrix, ns, widgets } from 'solid-ui'
 import { schedulePane } from '../../src/schedule/schedulePane'
+import SchedulePollResults from '../../src/schedule/components/schedule-poll-results/SchedulePollResults'
 
 vi.mock('solid-ui', async importOriginal => {
   const original = await importOriginal<typeof import('solid-ui')>()
-  return { ...original, widgets: { ...original.widgets, appendForm: vi.fn() } }
+  return {
+    ...original,
+    widgets: { ...original.widgets, appendForm: vi.fn() },
+    login: { ...original.login, ensureLoggedIn: vi.fn(), newAppInstance: vi.fn() },
+    matrix: { ...original.matrix, matrixForQuery: vi.fn() }
+  }
 })
 
 describe('schedule setup navigation', () => {
@@ -17,10 +23,10 @@ describe('schedule setup navigation', () => {
 
   it('switches forms when native navbar-style tabs are activated', async () => {
     const store = graph()
-    store.fetcher = {
-      nowOrWhenFetched: (_uri, _options, onFetched) => onFetched(true, '')
-    } as typeof store.fetcher
-    store.updater = { editable: () => true } as typeof store.updater
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
     vi.spyOn(widgets, 'appendForm').mockImplementation((_dom, container, _options, _subject, form) => {
       const input = document.createElement('input')
@@ -34,41 +40,69 @@ describe('schedule setup navigation', () => {
       session: { store }
     } as Parameters<typeof schedulePane.render>[1])
     document.body.appendChild(pane)
-    await vi.waitFor(() => expect(pane.querySelectorAll('[role="tab"]')).toHaveLength(3))
+    const wizard = () => pane.querySelector('solid-panes-schedule-navbar')
+    const tabs = () => wizard()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    await vi.waitFor(() => expect(wizard()).not.toBeNull())
+    await vi.waitFor(() => {
+      const wizardTabs = tabs()
+      expect(wizardTabs).not.toBeUndefined()
+      expect(wizardTabs).toHaveLength(3)
+    })
 
     const title = pane.querySelector('.schedule-pane__wizard-title')
-    const tabs = pane.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    const wizardTabs = tabs()
     expect(title).toHaveTextContent('Schedule an Event')
-    expect(title?.nextElementSibling).toBe(tabs[0].parentElement)
-    const firstInput = pane.querySelector<HTMLInputElement>('input[aria-label="form1"]')
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(title?.nextElementSibling).toBe(wizard())
+    expect(wizardTabs).toHaveLength(3)
+    if (!wizardTabs) throw new Error('Wizard tabs are missing')
+    const details = pane.querySelector('solid-panes-schedule-details')
+    const firstInput = details?.shadowRoot?.querySelector<HTMLInputElement>('input[aria-label="eventTitle"]')
+    expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(firstInput).not.toBeNull()
     if (!firstInput) throw new Error('First form is missing')
+    const sections = () => pane.querySelectorAll<HTMLElement>('[role="tabpanel"]')
+    expect(sections()).toHaveLength(3)
+    expect(details?.parentElement).toBe(sections()[0])
+    expect(details).not.toHaveAttribute('role')
+    expect(details?.shadowRoot?.querySelector('slot')).toBeNull()
+    expect(sections()[0].shadowRoot?.querySelectorAll('header')).toHaveLength(1)
+    expect(sections()[0].shadowRoot?.querySelector('h3')).toHaveTextContent('Event details')
+    expect(sections()[0]).not.toHaveAttribute('hidden')
+    expect(sections()[1]).toHaveAttribute('hidden')
+    expect(sections()[2]).toHaveAttribute('hidden')
+    expect(sections()[1].querySelector('solid-panes-schedule-time-proposals')).not.toBeNull()
+    expect(sections()[2].querySelector('solid-panes-schedule-invitees')).not.toBeNull()
     firstInput.value = 'Draft'
 
-    tabs[1].click()
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'false')
-    expect(tabs[0]).toHaveAttribute('tabindex', '-1')
-    expect(pane.querySelector('[role="tabpanel"]')).toHaveAttribute(
+    wizardTabs[1].click()
+    await vi.waitFor(() => expect(wizardTabs[1]).toHaveAttribute('aria-selected', 'true'))
+    expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'false')
+    expect(wizardTabs[0]).toHaveAttribute('tabindex', '-1')
+    expect(sections()[0]).toHaveAttribute('hidden')
+    expect(sections()[1]).not.toHaveAttribute('hidden')
+    expect(sections()[2]).toHaveAttribute('hidden')
+    expect(pane.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
+    expect(pane.querySelector('[role="tabpanel"]:not([hidden])')).toHaveAttribute(
       'aria-labelledby',
-      tabs[1].id
+      wizardTabs[1].id
     )
-    expect(pane.querySelector('input[aria-label="form2"]')).not.toBeNull()
+    expect(pane.querySelector('input[aria-label="AllDayForm2"]')).not.toBeNull()
 
-    tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
-    expect(document.activeElement).toBe(tabs[0])
-    tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
-    expect(pane.querySelector<HTMLInputElement>('input[aria-label="form1"]')?.value).toBe('Draft')
+    wizardTabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await vi.waitFor(() => expect(wizardTabs[0]).toHaveAttribute('aria-selected', 'true'))
+    expect(wizard()?.shadowRoot?.activeElement).toBe(wizardTabs[0])
+    expect(pane.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1)
+    expect(details?.closest('[role="tabpanel"]')).not.toHaveAttribute('hidden')
+    expect(details?.shadowRoot?.querySelector<HTMLInputElement>('input[aria-label="eventTitle"]')).toBe(firstInput)
+    expect(firstInput.value).toBe('Draft')
   })
 
   it('does not open an incomplete poll', async () => {
     const store = graph()
-    store.fetcher = {
-      nowOrWhenFetched: (_uri, _options, onFetched) => onFetched(true, '')
-    } as typeof store.fetcher
-    store.updater = { editable: () => true } as typeof store.updater
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
 
     const pane = schedulePane.render(sym('https://pod.example/poll/index.ttl#this'), {
@@ -76,9 +110,16 @@ describe('schedule setup navigation', () => {
       session: { store }
     } as Parameters<typeof schedulePane.render>[1])
     document.body.appendChild(pane)
-    await vi.waitFor(() => expect(pane.querySelectorAll('[role="tab"]')).toHaveLength(3))
+    const wizard = () => pane.querySelector('solid-panes-schedule-navbar')
+    const tabs = () => wizard()?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    await vi.waitFor(() => expect(wizard()).not.toBeNull())
+    await vi.waitFor(() => {
+      const wizardTabs = tabs()
+      expect(wizardTabs).not.toBeUndefined()
+      expect(wizardTabs).toHaveLength(3)
+    })
 
-    pane.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')?.click()
+    tabs()?.[2]?.click()
     const doneButton = Array.from(
       pane.querySelectorAll<HTMLElement>('solid-ui-button')
     ).find(button => button.textContent?.includes('Go to poll'))
@@ -90,6 +131,66 @@ describe('schedule setup navigation', () => {
     )
   })
 
+  it('uses the current proposal form for Add more after changing all-day mode', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => {
+      onUpdated?.('', true, '')
+    })
+    vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
+    const addProposal = vi.fn()
+    vi.spyOn(widgets, 'appendForm').mockImplementation((dom, container, _options, _subject, form) => {
+      if (form.value.endsWith('#eventType')) {
+        const button = dom.createElement('button') as HTMLButtonElement & {
+          state: boolean
+          newState?: boolean
+        }
+        button.state = true
+        button.addEventListener('click', () => { button.newState = false })
+        container.appendChild(button)
+      } else if (form.value.endsWith('#AllDayForm2') || form.value.endsWith('#NotAllDayForm2')) {
+        const input = container.appendChild(dom.createElement('input'))
+        input.setAttribute('aria-label', form.value.split('#')[1])
+        const generatedAdd = container.appendChild(dom.createElement('div'))
+        const icon = generatedAdd.appendChild(dom.createElement('img'))
+        icon.src = 'https://example.test/noun_19460_green.svg'
+        generatedAdd.addEventListener('click', () => addProposal(form.value))
+      }
+      return container
+    })
+
+    const pane = schedulePane.render(sym('https://pod.example/poll/index.ttl#this'), {
+      dom: document,
+      session: { store }
+    } as Parameters<typeof schedulePane.render>[1])
+    document.body.appendChild(pane)
+    const proposals = () => pane.querySelector('solid-panes-schedule-time-proposals')
+    await vi.waitFor(() => expect(proposals()?.querySelector('input')).toHaveAttribute('aria-label', 'AllDayForm2'))
+    const section = proposals()?.parentElement
+    const generatedAdd = () => proposals()?.querySelector('img[src*="noun_19460_green"]')?.parentElement
+    const add = section?.shadowRoot?.querySelector<HTMLElement>('solid-ui-button[aria-label="Add more time proposals"]')
+    expect(add).not.toBeNull()
+    expect(generatedAdd()).toHaveClass('schedule-pane__section-generated-add')
+    expect(generatedAdd()).toHaveAttribute('aria-hidden', 'true')
+    add?.click()
+    expect(addProposal.mock.calls[0][0]).toContain('#AllDayForm2')
+
+    const allDay = pane.querySelector('solid-panes-schedule-details')?.shadowRoot
+      ?.querySelector<HTMLButtonElement>('.all-day button')
+    expect(allDay).not.toBeNull()
+    allDay?.click()
+    await vi.waitFor(() => expect(proposals()?.querySelector('input')).toHaveAttribute('aria-label', 'NotAllDayForm2'))
+    await vi.waitFor(() => expect(section?.shadowRoot?.querySelector('p')).toHaveTextContent('Suggest possible times.'))
+    expect(generatedAdd()).toHaveClass('schedule-pane__section-generated-add')
+    expect(generatedAdd()).toHaveAttribute('aria-hidden', 'true')
+    add?.click()
+    expect(addProposal).toHaveBeenCalledTimes(2)
+    expect(addProposal.mock.calls[1][0]).toContain('#NotAllDayForm2')
+  })
+
   it('labels existing and newly added author fields and supports keyboard adding', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
@@ -98,10 +199,8 @@ describe('schedule setup navigation', () => {
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
     vi.spyOn(widgets, 'appendForm').mockImplementation((_dom, container, _options, _subject, form) => {
-      if (!form.value.endsWith('#form1')) return container
-      const group = container.appendChild(document.createElement('div'))
-      for (let i = 0; i < 5; i++) group.appendChild(document.createElement('div'))
-      const authors = group.appendChild(document.createElement('div'))
+      if (!form.value.endsWith('#eventAuthor')) return container
+      const authors = container.appendChild(document.createElement('div'))
       const body = authors.appendChild(document.createElement('div'))
       const addRow = () => {
         const row = body.appendChild(document.createElement('div'))
@@ -117,8 +216,10 @@ describe('schedule setup navigation', () => {
       addRow()
       const add = authors.appendChild(document.createElement('div'))
       add.textContent = 'Add author'
+      const addIcon = add.appendChild(document.createElement('img'))
+      addIcon.src = 'https://solidos.github.io/solid-ui/src/icons/noun_19460_green.svg'
       add.addEventListener('click', addRow)
-      return group
+      return authors
     })
 
     const pane = schedulePane.render(sym('https://pod.example/poll/index.ttl#this'), {
@@ -126,19 +227,177 @@ describe('schedule setup navigation', () => {
       session: { store }
     } as Parameters<typeof schedulePane.render>[1])
     document.body.appendChild(pane)
-    await vi.waitFor(() => expect(pane.querySelector('.schedule-pane__authors')).not.toBeNull())
+    const details = () => pane.querySelector('solid-panes-schedule-details')?.shadowRoot
+    await vi.waitFor(() => expect(details()?.querySelector('input[aria-label="Author name"]')).toBeTruthy())
 
-    expect(pane.querySelector('.schedule-pane__authors-heading')).toHaveTextContent('Event authors')
-    const add = pane.querySelector<HTMLElement>('.schedule-pane__authors-add')
+    expect(details()?.querySelector('h4')).toHaveTextContent('Event authors')
+    const add = details()?.querySelector<HTMLElement>('solid-ui-button[aria-label="Add more authors"]')
     expect(add).toHaveAttribute('variant', 'tertiary')
     expect(add).toHaveTextContent('Add more')
-    expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(1)
-    expect(pane.querySelector('input[aria-label="Author name"]')).toHaveAttribute('placeholder', 'Author name')
-    expect(pane.querySelector('input[aria-label="Author email"]')).toHaveAttribute('placeholder', 'Author email')
+    expect(details()?.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(1)
+    expect(details()?.querySelector('input[aria-label="Author name"]')).toHaveAttribute('placeholder', 'Author name')
+    expect(details()?.querySelector('input[aria-label="Author email"]')).toHaveAttribute('placeholder', 'Author email')
     add?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await vi.waitFor(() => {
-      expect(pane.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(2)
-      expect(pane.querySelectorAll('input[aria-label="Author email"]')).toHaveLength(2)
+      expect(details()?.querySelectorAll('input[aria-label="Author name"]')).toHaveLength(2)
+      expect(details()?.querySelectorAll('input[aria-label="Author email"]')).toHaveLength(2)
     })
+  })
+
+  it('keeps poll actions below the response results', async () => {
+    const pollResults = new SchedulePollResults()
+    document.body.appendChild(pollResults)
+    await pollResults.updateComplete
+
+    expect(pollResults.children[0]).toHaveClass('schedule-poll-results__content')
+    expect(pollResults.children[1]).toHaveClass('schedule-poll-results__actions')
+  })
+
+  it('saves the all-day setting and normalized proposal dates together', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const subject = sym('https://pod.example/poll/details.ttl#event')
+    const option = sym(subject.doc().uri + '#option')
+    store.add(subject, ns.sched('allDay'), literal('true', ns.xsd('boolean')), subject.doc())
+    store.add(subject, ns.sched('option'), option, subject.doc())
+    store.add(option, ns.cal('dtstart'), literal('2026-12-12', ns.xsd('date')), subject.doc())
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
+    vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
+    const update = vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => {
+      onUpdated?.('', false, 'Save failed')
+    })
+    const pane = schedulePane.render(subject, {
+      dom: document,
+      session: { store }
+    } as Parameters<typeof schedulePane.render>[1])
+    document.body.appendChild(pane)
+    await vi.waitFor(() => expect(pane.querySelector('solid-panes-schedule-details')?.shadowRoot?.querySelector('.all-day button')).toBeTruthy())
+    pane.querySelector('solid-panes-schedule-details')?.shadowRoot?.querySelector<HTMLButtonElement>('.all-day button')?.click()
+    await vi.waitFor(() => expect(update).toHaveBeenCalledOnce())
+    const [deletes, inserts] = update.mock.calls[0]
+    expect(deletes).toHaveLength(2)
+    expect(inserts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ predicate: ns.sched('allDay'), object: literal('false', ns.xsd('boolean')) }),
+      expect.objectContaining({ predicate: ns.cal('dtstart'), object: literal('2026-12-12T00:00:00', ns.xsd('dateTime')) })
+    ]))
+    expect(store.anyValue(option, ns.cal('dtstart'))).toBe('2026-12-12')
+    await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute('message', 'Save failed'))
+    expect(pane.querySelector('solid-panes-schedule-details')?.shadowRoot?.querySelector('.all-day button')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('replaces poll actions on context changes without duplicating refresh controls', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({
+      ...context, me: sym('https://pod.example/profile#me')
+    }))
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => onUpdated?.('', true, ''))
+    vi.spyOn(matrix, 'matrixForQuery').mockImplementation(() => document.createElement('table'))
+    const poll = new SchedulePollResults()
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation: sym('https://pod.example/poll/details.ttl#event'),
+      subject: sym('https://pod.example/poll/details.ttl#event'),
+      resultsDoc: sym('https://pod.example/poll/results.ttl'),
+      possibleAvailabilities: [ns.sched('Yes'), ns.sched('No')],
+      canEdit: true,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError: vi.fn()
+    }
+    document.body.appendChild(poll)
+    await vi.waitFor(() => expect(poll.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1))
+    poll.requestUpdate()
+    await poll.updateComplete
+    expect(poll.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1)
+    poll.context = { ...poll.context, canEdit: false }
+    await vi.waitFor(() => expect(poll.querySelector('[aria-label="Edit poll"]')).toBeNull())
+    await vi.waitFor(() => expect(poll.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1))
+    expect(poll.querySelectorAll('.matrix')).toHaveLength(1)
+    const content = poll.querySelector('.schedule-poll-results__content')
+    expect(content?.nextElementSibling).toHaveClass('schedule-poll-results__actions')
+  })
+
+  it('opens results only once per click after repeatedly editing the poll', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const subject = sym('https://pod.example/poll/details.ttl#event')
+    store.add(subject, ns.sched('ready'), literal('true'), subject.doc())
+    store.add(subject, ns.cal('summary'), literal('Test poll'), subject.doc())
+    for (const day of ['12', '14']) {
+      const option = sym(subject.doc().uri + '#option' + day)
+      store.add(subject, ns.sched('option'), option, subject.doc())
+      store.add(option, ns.cal('dtstart'), literal('2026-12-' + day, ns.xsd('date')), subject.doc())
+    }
+    const invitee = sym(subject.doc().uri + '#invitee')
+    store.add(subject, ns.sched('invitee'), invitee, subject.doc())
+    store.add(invitee, ns.foaf('mbox'), sym('mailto:guest@example.test'), subject.doc())
+    const fetched = vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(true)
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => onUpdated?.('', true, ''))
+    vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
+    vi.mocked(login.ensureLoggedIn).mockImplementation(async context => ({ ...context, me: sym('https://pod.example/profile#me') }))
+    vi.mocked(login.newAppInstance).mockImplementation(() => document.createElement('button'))
+    vi.mocked(matrix.matrixForQuery).mockImplementation(() => document.createElement('table'))
+    const pane = schedulePane.render(subject, {
+      dom: document,
+      session: { store }
+    } as Parameters<typeof schedulePane.render>[1])
+    document.body.appendChild(pane)
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await vi.waitFor(() => expect(pane.querySelector('[aria-label="Edit poll"]')).not.toBeNull())
+      pane.querySelector<HTMLElement>('[aria-label="Edit poll"]')?.click()
+      const navbar = pane.querySelector('solid-panes-schedule-navbar')
+      await vi.waitFor(() => expect(navbar?.shadowRoot?.querySelectorAll('[role="tab"]')).toHaveLength(3))
+      navbar?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2].click()
+      await vi.waitFor(() => expect(pane.querySelector('solid-ui-button[variant="primary"]')).not.toBeNull())
+      fetched.mockClear()
+      pane.querySelector<HTMLElement>('solid-ui-button[variant="primary"]')?.click()
+      await vi.waitFor(() => expect(pane.querySelector('.matrix')).not.toBeNull())
+      expect(fetched.mock.calls.filter(([uri]) => uri === 'https://pod.example/poll/results.ttl')).toHaveLength(1)
+      expect(pane.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1)
+    }
+  })
+
+  it('provides an explicit prompt for unselected availability', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const subject = sym('https://pod.example/poll/details.ttl#event')
+    const option = sym(subject.doc().uri + '#option')
+    const time = literal('2026-12-12', ns.xsd('date'))
+    const me = sym('https://pod.example/profile#me')
+    store.add(subject, ns.sched('option'), option, subject.doc())
+    store.add(option, ns.cal('dtstart'), time, subject.doc())
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => onUpdated?.('', true, ''))
+    vi.mocked(login.ensureLoggedIn).mockImplementation(async context => ({ ...context, me }))
+    vi.mocked(matrix.matrixForQuery).mockImplementation((_dom, _query, _x, _y, _value, options) => {
+      const table = document.createElement('table')
+      options.cellFunction?.(table, time, me, null)
+      return table
+    })
+    const select = vi.spyOn(widgets, 'makeSelectForOptions')
+    const poll = new SchedulePollResults()
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation: subject,
+      subject,
+      resultsDoc: sym('https://pod.example/poll/results.ttl'),
+      possibleAvailabilities: [ns.sched('Yes'), ns.sched('No')],
+      canEdit: false,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError: vi.fn()
+    }
+    document.body.appendChild(poll)
+    await vi.waitFor(() => expect(select).toHaveBeenCalledOnce())
+    expect(select.mock.calls[0][5]).toEqual({ nullLabel: 'Select availability' })
+    expect(poll.querySelector('select')?.selectedOptions[0]).toHaveTextContent('Select availability')
   })
 })

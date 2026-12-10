@@ -1,0 +1,46 @@
+:host {
+  display: block;
+
+  nav {
+    display: flex;
+    margin: 0 0 16px;
+    border-bottom: 1px solid var(--solid-ui-color-slate-200, #e2e8f0);
+    overflow-x: auto;
+  }
+
+  button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 10px 25px;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  button[aria-selected='true'],
+  button:hover,
+  button:active,
+  button:focus {
+    border-bottom-color: var(--solid-ui-color-primary, #7c4dff);
+    color: var(--solid-ui-color-primary, #7c4dff);
+    background: color-mix(in srgb, currentColor 25%, transparent);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--solid-ui-color-primary, #7c4dff);
+    outline-offset: -3px;
+  }
+
+  @media (max-width: 768px) {
+    button {
+      flex: 0 0 auto;
+      padding: 10px 16px;
+    }
+  }
+}
