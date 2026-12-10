@@ -9,8 +9,7 @@
   }
 
   button {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 0 auto;
     padding: 10px 25px;
     border: 0;
     border-bottom: 1px solid transparent;

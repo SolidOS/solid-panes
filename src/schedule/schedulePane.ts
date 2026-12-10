@@ -13,6 +13,7 @@ import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
 import { graph, literal, parse, serialize, st, sym, type Literal, type NamedNode, type Statement } from 'rdflib'
 import './components/schedule-section'
 import './components/schedule-navbar'
+import './components/schedule-header'
 import ScheduleInvitees, { type ScheduleInviteesForm } from './components/schedule-invitees'
 import SchedulePollResults, { type SchedulePollResultsContext } from './components/schedule-poll-results'
 import ScheduleTimeProposals, { type ScheduleTimeProposalsForm } from './components/schedule-time-proposals'
@@ -644,7 +645,10 @@ export const schedulePane = {
 
     // ///////////// The forms to configure the poll
 
+    let removePreviewStateListeners = () => {}
+
     const showForms = function () {
+      removePreviewStateListeners()
       clearElement(naviCenter) // Remove refresh button if nec
       const div = naviMain
 
@@ -658,10 +662,7 @@ export const schedulePane = {
         )
       }
 
-      const doneButton = dom.createElement('solid-ui-button')
-      doneButton.setAttribute('variant', 'primary')
-      doneButton.setAttribute('type', 'button')
-      let gotDoneButton = false
+      let gotEmailButton = false
       const stepLabels = ['Event details', 'Time proposals', 'Invitees']
 
       const asBoolean = function (term, fallback) {
@@ -672,9 +673,8 @@ export const schedulePane = {
         return fallback
       }
 
-      const wizardTitle = dom.createElement('h2')
-      wizardTitle.textContent = 'Schedule an Event'
-      wizardTitle.classList.add('schedule-pane__wizard-title')
+      const scheduleHeader = dom.createElement('solid-panes-schedule-header') as
+        HTMLElement & { previewDisabled: boolean }
       const sections: HTMLElement[] = []
       const detailsSection = new ScheduleDetails()
       detailsSection.form = {
@@ -787,13 +787,13 @@ export const schedulePane = {
         (event: Event) => {
           const value = (event as CustomEvent<{ value: boolean }>).detail.value
           refreshConditionalForms(value)
+          updatePreviewButtonState()
         }
       )
 
-      const wizardElement = dom.createElement('solid-panes-schedule-navbar') as
+      const navbarElement = dom.createElement('solid-panes-schedule-navbar') as
           HTMLElement & { labels: string[] }
-      wizardElement.labels = stepLabels
-      wizardElement.classList.add('schedule-pane__wizard-panel')
+      navbarElement.labels = stepLabels
       const setActiveSection = (index: number) => {
         sections.forEach((section, sectionIndex) => {
           const scheduleSection = section as HTMLElement & {
@@ -805,21 +805,20 @@ export const schedulePane = {
         })
       }
       setActiveSection(0)
-      wizardElement.addEventListener(
+      navbarElement.addEventListener(
         'solid-panes-schedule-slide-change',
         (event: Event) => {
           const index = (event as CustomEvent<{ index: number }>).detail.index
           setActiveSection(index)
-          if (index === sections.length - 1 && !gotDoneButton) {
+          if (index === sections.length - 1 && !gotEmailButton) {
             naviCenter.appendChild(emailButton)
-            naviCenter.appendChild(doneButton)
-            gotDoneButton = true
+            gotEmailButton = true
           }
         }
       )
       clearElement(naviMain)
-      naviMain.appendChild(wizardTitle)
-      naviMain.appendChild(wizardElement)
+      naviMain.appendChild(scheduleHeader)
+      naviMain.appendChild(navbarElement)
       sections.forEach(section => naviMain.appendChild(section))
       clearElement(naviLeft)
       clearElement(naviCenter)
@@ -887,9 +886,19 @@ export const schedulePane = {
         return null
       }
 
-      doneButton.textContent = 'Go to poll'
-      doneButton.addEventListener(
-        'click',
+      const updatePreviewButtonState = () => {
+        scheduleHeader.previewDisabled = validatePoll() !== null
+      }
+
+      const queuePreviewStateUpdate = () => queueMicrotask(updatePreviewButtonState)
+      const previewStateEvents = ['input', 'change', 'click']
+      previewStateEvents.forEach(type => naviMain.addEventListener(type, queuePreviewStateUpdate))
+      removePreviewStateListeners = () => {
+        previewStateEvents.forEach(type => naviMain.removeEventListener(type, queuePreviewStateUpdate))
+      }
+      updatePreviewButtonState()
+      scheduleHeader.addEventListener(
+        'solid-panes-schedule-preview',
         function (_e) {
           const validationError = validatePoll()
           if (validationError) {
@@ -1001,6 +1010,7 @@ export const schedulePane = {
     }
 
     function showResults () {
+      removePreviewStateListeners()
       const instanceCreator = kb.any(subject, ns.foaf('maker'))
       const pollResults = new SchedulePollResults()
       pollResults.context = {

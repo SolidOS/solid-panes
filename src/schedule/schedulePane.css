@@ -47,14 +47,6 @@
   margin-bottom: 0 !important;
 }
 
-.schedule-pane__wizard-title {
-  margin: 0 0 16px;
-  color: var(--solid-ui-color-gray-800, #101828);
-  font-size: var(--solid-ui-font-size-2xl, 1.5rem);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 .schedule-pane__section-generated-add {
   display: none !important;
 }
@@ -193,10 +185,6 @@ div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__pa
 
 div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__form-heading {
   font-size: var(--solid-ui-font-size-xl, 1.25rem) !important;
-}
-
-div.schedule-pane[data-layout='mobile'] .schedule-pane__wizard-title {
-  font-size: var(--solid-ui-font-size-xl, 1.25rem);
 }
 
 div.schedule-pane[data-layout='mobile'] .schedule-pane__table .schedule-pane__field-row--compact {

@@ -1,0 +1,63 @@
+:host {
+  display: block;
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 0;
+    padding: 25px;
+    border-bottom: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+  }
+
+  header > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--solid-ui-color-gray-800, #101828);
+    font-size: var(--solid-ui-font-size-2xl, 1.5rem);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  header > div > icon-lucide-calendar-check-2 {
+    width: 24px;
+    height: 24px;
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  p {
+    grid-column: 2;
+    margin: 0;
+    color: var(--solid-ui-color-gray-500, #667085);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  header > solid-ui-button {
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 768px) {
+    h2 {
+      font-size: var(--solid-ui-font-size-xl, 1.25rem);
+    }
+
+    header {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header > solid-ui-button {
+      align-self: flex-start;
+    }
+  }
+}

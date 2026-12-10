@@ -63,7 +63,8 @@ export default class ScheduleSection extends WebComponent {
       <section>
         <header>
           <div>
-            <h3>${this.renderIcon()}${this.title}</h3>
+            ${this.renderIcon()}
+            <h3>${this.title}</h3>
             <p>${this.description}</p>
           </div>
           ${this.addLabel
