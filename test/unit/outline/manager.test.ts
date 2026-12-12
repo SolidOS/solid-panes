@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { authn, store } from 'solid-logic'
+import { authn, solidLogicSingleton, store } from 'solid-logic'
 import type { PaneDefinition } from 'pane-registry'
 import * as paneRegistry from 'pane-registry'
 import type FileExplorerHeader from 'solid-ui/components/file-explorer-header'
@@ -274,7 +274,8 @@ describe('manager', () => {
               list: [MockPane, folderPane],
               byName: (name: string) => name === 'folder' ? folderPane : MockPane
             },
-            store
+            store,
+            logic: solidLogicSingleton
           }
         })
         return { manager, folderPane }
@@ -565,7 +566,7 @@ describe('manager', () => {
           dom: document,
           session: {
             store,
-            logic: { resource },
+            logic: { ...solidLogicSingleton, resource },
             paneRegistry: {
               ...mockPaneRegistry,
               byName: (name: string) => name === 'folder' ? { name: 'folder' } : MockPane
@@ -602,6 +603,7 @@ describe('manager', () => {
           dom: document,
           session: {
             store,
+            logic: solidLogicSingleton,
             paneRegistry: {
               ...mockPaneRegistry,
               byName: (name: string) => name === 'folder' ? { name: 'folder' } : MockPane
@@ -637,7 +639,7 @@ describe('manager', () => {
         const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
         const manager = new OutlineManager({
           dom: document,
-          session: { store, paneRegistry: mockPaneRegistry }
+          session: { store, logic: solidLogicSingleton, paneRegistry: mockPaneRegistry }
         })
         try {
           const provider = manager.propertyTable(container, undefined, explicit ? MockPane : undefined, { solo: true })
@@ -664,7 +666,7 @@ describe('manager', () => {
         const load = vi.spyOn(store.fetcher, 'load').mockResolvedValue([])
         const manager = new OutlineManager({
           dom: document,
-          session: { store, paneRegistry: mockPaneRegistry }
+          session: { store, logic: solidLogicSingleton, paneRegistry: mockPaneRegistry }
         })
         try {
           const provider = manager.propertyTable(container, undefined, undefined, { solo: true })
@@ -841,7 +843,7 @@ describe('manager', () => {
       })
 
       async function headerShown (showNavbar: boolean, pane: object = MockPane) {
-        const manager = new OutlineManager({ dom: document, session: { paneRegistry: mockPaneRegistry, store } })
+        const manager = new OutlineManager({ dom: document, session: { paneRegistry: mockPaneRegistry, store, logic: solidLogicSingleton } })
         window.history.replaceState({}, '', container.uri)
         const table = document.createElement('table')
         document.body.appendChild(table)

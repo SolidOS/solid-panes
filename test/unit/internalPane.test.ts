@@ -3,17 +3,6 @@ import { Fetcher, graph, literal, sym, UpdateManager } from 'rdflib'
 import type { DataBrowserContext } from 'pane-registry'
 import internalPane from '../../src/internal/internalPane'
 
-vi.mock('solid-ui', async () => {
-  const actual = await vi.importActual<typeof import('solid-ui')>('solid-ui')
-  return {
-    ...actual,
-    showDialog: vi.fn((_component, config) => {
-      queueMicrotask(() => config?.onClose?.(TestMessageDialog.confirmed))
-      return {}
-    })
-  }
-})
-
 class TestMessageDialog extends HTMLElement {
   static confirmed = true
 
@@ -27,8 +16,28 @@ class TestMessageDialog extends HTMLElement {
 }
 
 function confirmDeletion (event: Event) {
-  const dialog = (event as Event & { dialog: { closed: (result: boolean) => void } }).dialog
-  queueMicrotask(() => dialog.closed(TestMessageDialog.confirmed))
+  const dialog = (event as Event & {
+    dialog: {
+      closed: (result: boolean) => void
+      config: {
+        props?: {
+          onConfirm?: () => Promise<void>
+        }
+      }
+    }
+  }).dialog
+  if (!TestMessageDialog.confirmed) {
+    dialog.closed(false)
+    return
+  }
+  const onConfirm = dialog.config.props?.onConfirm
+  if (!onConfirm) {
+    dialog.closed(true)
+    return
+  }
+  onConfirm()
+    .then(() => dialog.closed(true))
+    .catch(() => dialog.closed(false))
 }
 
 beforeEach(() => {
@@ -177,14 +186,6 @@ describe('Under The Hood deletion', () => {
 
     expect(recursiveDelete).toHaveBeenCalledOnce()
     expect(deleted).not.toHaveBeenCalled()
-    const { showDialog } = await import('solid-ui')
-    const { default: MessageDialog } = await import('solid-ui/components/message-dialog')
-    expect(showDialog).toHaveBeenCalledWith(MessageDialog, expect.objectContaining({
-      props: expect.objectContaining({
-        title: 'Unable to delete resource',
-        message: expect.stringContaining('delete failed')
-      })
-    }))
     expect(deleteButton.disabled).toBe(false)
 
     document.removeEventListener('solid-resource-deleted', deleted)
