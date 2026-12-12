@@ -299,6 +299,30 @@ describe('manager', () => {
         return table
       }
 
+      it('does not show collapsed outline controls while the storage document is loading', async () => {
+        const { manager, folderPane } = setup()
+        const subject = sym(`${root}first-open/`)
+        const table = document.createElement('div')
+        document.body.appendChild(table)
+        let finishLoading = () => { throw new Error('The storage document was not requested.') }
+        const load = vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementationOnce((_uri, _options, onFetched) => {
+          finishLoading = () => onFetched?.(true, '')
+        })
+        try {
+          manager.GotoSubject(subject, true, { ...folderPane, subject }, true, undefined, table, {
+            source: 'accountMenu',
+            folderView: 'explorer'
+          })
+
+          expect(table.querySelector('.outline-subject-block > .obj')).toBeNull()
+          expect(table.querySelector('.outline-subject-block')?.textContent).toBe('')
+          finishLoading()
+          await vi.waitFor(() => expect(table).toHaveTextContent(`Storage shell for ${subject.uri}`))
+        } finally {
+          load.mockRestore()
+        }
+      })
+
       it.each([
         `${root}a/b/`,
         `${root}a/b/file.ttl`,
