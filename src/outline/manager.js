@@ -1928,8 +1928,10 @@ export default function (context) {
     function createSubjectBlock () {
       const subjectBlock = dom.createElement('div')
       subjectBlock.classList.add('outline-subject-block')
-      const block = thisOutline.outlineObjectDiv(displayedSubject, undefined, subjectBlock)
-      subjectBlock.appendChild(block)
+      if (!expand) {
+        const block = thisOutline.outlineObjectDiv(displayedSubject, undefined, subjectBlock)
+        subjectBlock.appendChild(block)
+      }
       host.appendChild(subjectBlock)
       return subjectBlock
     }
