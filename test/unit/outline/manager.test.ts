@@ -304,7 +304,7 @@ describe('manager', () => {
         const subject = sym(`${root}first-open/`)
         const table = document.createElement('div')
         document.body.appendChild(table)
-        let finishLoading = () => { throw new Error('The storage document was not requested.') }
+        let finishLoading: () => void = () => { throw new Error('The storage document was not requested.') }
         const load = vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementationOnce((_uri, _options, onFetched) => {
           finishLoading = () => onFetched?.(true, '')
         })
