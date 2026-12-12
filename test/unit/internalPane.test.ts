@@ -1,11 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Fetcher, graph, literal, sym, UpdateManager } from 'rdflib'
 import type { DataBrowserContext } from 'pane-registry'
 import internalPane from '../../src/internal/internalPane'
 
-vi.mock('../../src/components/resource-action-dialog/ResourceActionDialog', () => ({}))
+vi.mock('solid-ui', async () => {
+  const actual = await vi.importActual<typeof import('solid-ui')>('solid-ui')
+  return {
+    ...actual,
+    showDialog: vi.fn((_component, config) => {
+      queueMicrotask(() => config?.onClose?.(TestMessageDialog.confirmed))
+      return {}
+    })
+  }
+})
 
-class TestResourceActionDialog extends HTMLElement {
+class TestMessageDialog extends HTMLElement {
   static confirmed = true
 
   title = ''
@@ -13,18 +22,22 @@ class TestResourceActionDialog extends HTMLElement {
   confirmation = false
 
   open () {
-    return Promise.resolve(this.confirmation ? TestResourceActionDialog.confirmed : false)
+    return Promise.resolve(this.confirmation ? TestMessageDialog.confirmed : false)
   }
 }
 
-if (!customElements.get('solid-panes-resource-action-dialog')) {
-  customElements.define('solid-panes-resource-action-dialog', TestResourceActionDialog)
+function confirmDeletion (event: Event) {
+  const dialog = (event as Event & { dialog: { closed: (result: boolean) => void } }).dialog
+  queueMicrotask(() => dialog.closed(TestMessageDialog.confirmed))
 }
 
 beforeEach(() => {
-  TestResourceActionDialog.confirmed = true
+  TestMessageDialog.confirmed = true
   document.body.replaceChildren()
+  document.addEventListener('solid-ui:show-dialog', confirmDeletion)
 })
+
+afterEach(() => document.removeEventListener('solid-ui:show-dialog', confirmDeletion))
 
 async function flushPromises () {
   await new Promise(resolve => setTimeout(resolve, 0))
@@ -44,6 +57,7 @@ describe('Under The Hood RDF bookkeeping', () => {
       dom: document,
       session: {
         store,
+        logic: { resource: { isProtectedResource: vi.fn().mockResolvedValue(false) } },
         paneRegistry: { byName: () => internalPane }
       },
       getOutliner: () => ({ appendPropertyTRs })
@@ -76,7 +90,7 @@ describe('Under The Hood RDF bookkeeping', () => {
 })
 
 describe('Under The Hood deletion', () => {
-  function renderDeletionPane () {
+  async function renderDeletionPane (protectedResource: boolean | Promise<boolean> = false, waitForCheck = true) {
     const store = graph()
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
@@ -87,7 +101,12 @@ describe('Under The Hood deletion', () => {
       dom: document,
       session: {
         store,
-        logic: { resource: { recursiveDelete } },
+        logic: {
+          resource: {
+            isProtectedResource: vi.fn().mockReturnValue(Promise.resolve(protectedResource)),
+            recursiveDelete
+          }
+        },
         paneRegistry: { byName: () => internalPane }
       },
       getOutliner: () => ({ appendPropertyTRs })
@@ -95,12 +114,30 @@ describe('Under The Hood deletion', () => {
 
     const pane = internalPane.render(subject, context)
     document.body.appendChild(pane)
+    if (waitForCheck) await flushPromises()
     const deleteButton = pane.querySelector('.internalPaneDeleteButton') as HTMLButtonElement
-    return { subject, recursiveDelete, deleteButton }
+    return { subject, recursiveDelete, deleteButton, pane }
   }
 
+  it('does not show deletion until the protection check completes', async () => {
+    let resolveProtection: (value: boolean) => void = () => {}
+    const protection = new Promise<boolean>(resolve => { resolveProtection = resolve })
+    const { pane } = await renderDeletionPane(protection, false)
+    expect(pane.querySelector('.internalPaneDeleteButton')).toBeNull()
+
+    resolveProtection(false)
+    await flushPromises()
+    expect(pane.querySelector('.internalPaneDeleteButton')).not.toBeNull()
+  })
+
+  it('does not offer deletion for a protected resource', async () => {
+    const { deleteButton } = await renderDeletionPane(true)
+
+    expect(deleteButton).toBeNull()
+  })
+
   it('deletes the resource once and emits the success event after confirmation', async () => {
-    const { subject, recursiveDelete, deleteButton } = renderDeletionPane()
+    const { subject, recursiveDelete, deleteButton } = await renderDeletionPane()
     const deleted = vi.fn()
     document.addEventListener('solid-resource-deleted', deleted)
 
@@ -118,18 +155,18 @@ describe('Under The Hood deletion', () => {
   })
 
   it('does not delete when cancellation is selected', async () => {
-    TestResourceActionDialog.confirmed = false
-    const { recursiveDelete, deleteButton } = renderDeletionPane()
+    TestMessageDialog.confirmed = false
+    const { recursiveDelete, deleteButton } = await renderDeletionPane()
 
     deleteButton.click()
-    await Promise.resolve()
+    await flushPromises()
 
     expect(recursiveDelete).not.toHaveBeenCalled()
     expect(deleteButton.disabled).toBe(false)
   })
 
   it('shows an error dialog without emitting success when deletion fails', async () => {
-    const { recursiveDelete, deleteButton } = renderDeletionPane()
+    const { recursiveDelete, deleteButton } = await renderDeletionPane()
     const error = new Error('delete failed')
     recursiveDelete.mockRejectedValueOnce(error)
     const deleted = vi.fn()
@@ -138,13 +175,16 @@ describe('Under The Hood deletion', () => {
     deleteButton.click()
     await flushPromises()
 
-    const dialogs = Array.from(document.querySelectorAll('solid-panes-resource-action-dialog')) as TestResourceActionDialog[]
     expect(recursiveDelete).toHaveBeenCalledOnce()
     expect(deleted).not.toHaveBeenCalled()
-    expect(dialogs.at(-1)).toMatchObject({
-      title: 'Unable to delete resource',
-      message: expect.stringContaining('delete failed')
-    })
+    const { showDialog } = await import('solid-ui')
+    const { default: MessageDialog } = await import('solid-ui/components/message-dialog')
+    expect(showDialog).toHaveBeenCalledWith(MessageDialog, expect.objectContaining({
+      props: expect.objectContaining({
+        title: 'Unable to delete resource',
+        message: expect.stringContaining('delete failed')
+      })
+    }))
     expect(deleteButton.disabled).toBe(false)
 
     document.removeEventListener('solid-resource-deleted', deleted)
@@ -155,7 +195,7 @@ describe('Under The Hood deletion', () => {
     const deletion = new Promise<void>(resolve => {
       resolveDelete = resolve
     })
-    const { recursiveDelete, deleteButton } = renderDeletionPane()
+    const { recursiveDelete, deleteButton } = await renderDeletionPane()
     recursiveDelete.mockReturnValueOnce(deletion)
 
     deleteButton.click()

@@ -3,13 +3,12 @@
  **  This outline pane contains the properties which are
  ** internal to the user's interaction with the web, and are not normally displayed
  */
-import { solidLogicSingleton } from 'solid-logic'
-import { icons, ns, utils, widgets } from 'solid-ui'
+import { icons, log, ns, showDialog, utils, widgets } from 'solid-ui'
 import { BlankNode, literal, NamedNode, st, sym, Variable, Store } from 'rdflib'
 import { PaneDefinition } from 'pane-registry'
 import './internalPane.css'
-import '../components/resource-action-dialog/ResourceActionDialog'
-import type ResourceActionDialog from '../components/resource-action-dialog/ResourceActionDialog'
+import MessageDialog from 'solid-ui/components/message-dialog'
+import { requestResourceDeletion } from 'solid-ui/components/resource-actions-menu'
 
 const pane: PaneDefinition = {
   icon: icons.originalIconBase + 'tango/22-emblem-system.png',
@@ -41,22 +40,9 @@ const pane: PaneDefinition = {
     div.classList.add('internalPane', 'internalPaneContent')
 
     function showMessage (title: string, message: string) {
-      const dialog = dom.createElement('solid-panes-resource-action-dialog') as ResourceActionDialog
-      dialog.title = title
-      dialog.message = message
-      dialog.confirmation = false
-      dialog.open()
-      dom.body?.appendChild(dialog)
-    }
-
-    function confirmDeletion (message: string): Promise<boolean> {
-      const dialog = dom.createElement('solid-panes-resource-action-dialog') as ResourceActionDialog
-      dialog.title = 'Delete resource'
-      dialog.message = message
-      dialog.confirmation = true
-      const result = dialog.open()
-      dom.body?.appendChild(dialog)
-      return result
+      showDialog(MessageDialog, {
+        props: { title, message }
+      })
     }
 
     const isDocument = subject.uri && !subject.uri.includes('#')
@@ -70,45 +56,23 @@ const pane: PaneDefinition = {
         (subject.uri && subject.uri.endsWith('/')) ||
         store.holds(subject, ns.rdf('type'), ns.ldp('Container'))
       const noun = isFolder ? 'folder' : 'file'
-      if (!isProtectedUri(subject)) {
-        let deletionPending = false
+      const resourceLogic = context.session.logic.resource
+      resourceLogic.isProtectedResource(subject).then(isProtected => {
+        if (isProtected) return
         const deleteButton = widgets.button(
           dom,
           icons.iconBase + 'noun_2188_red.svg',
           'Remove this ' + noun,
           () => {
-            if (deletionPending) return
             const resourceLabel = utils.label(subject) || subject.value
-            const deleteMessage = isFolder
-              ? `Are you sure you want to delete "${resourceLabel}" and all its contents?\nThis can't be undone.`
-              : `Are you sure you want to delete "${resourceLabel}"?\nThis can't be undone.`
-            return confirmDeletion(deleteMessage)
-              .then(confirmed => {
-                if (!confirmed) return
-                deletionPending = true
-                deleteButton.disabled = true
-                const resourceLogic = context.session.logic?.resource || solidLogicSingleton.resource
-                return resourceLogic.recursiveDelete(subject)
-                  .then(() => {
-                    const confirmDeleteMessage = isFolder
-                      ? `Deleted "${resourceLabel}" and all of its contents.`
-                      : `Deleted "${resourceLabel}".`
-                    console.log(confirmDeleteMessage)
-                    showMessage('Resource deleted', confirmDeleteMessage)
-                    dom.dispatchEvent(new CustomEvent('solid-resource-deleted', {
-                      detail: { resource: subject }
-                    }))
-                  })
-                  .catch((err: unknown) => {
-                    const str = 'Unable to delete ' + subject + ': ' + (err instanceof Error ? err.message : String(err))
-                    console.log(str)
-                    showMessage('Unable to delete resource', str)
-                  })
-                  .finally(() => {
-                    deletionPending = false
-                    deleteButton.disabled = false
-                  })
-              })
+            requestResourceDeletion({
+              logic: resourceLogic,
+              subject,
+              resourceName: resourceLabel,
+              isContainer: isFolder,
+              eventTarget: dom,
+              onPendingChange: pending => { deleteButton.disabled = pending }
+            })
           }
         )
 
@@ -117,7 +81,9 @@ const pane: PaneDefinition = {
         deleteButton.style.border = 'none'
         deleteButton.style.padding = '0'
         deleteCell.appendChild(deleteButton)
-      }
+      }).catch(error => {
+        log.warn(`Unable to check deletion protection for ${subject.uri}: ${error}`)
+      })
 
       const refreshCell = controlRow.appendChild(dom.createElement('td'))
       const refreshButton = widgets.button(
@@ -229,21 +195,6 @@ const pane: PaneDefinition = {
     // Things which are inherently already undercover
     'http://www.w3.org/2007/ont/link#ProtocolEvent': 1
   }
-}
-
-function isProtectedUri (subject: NamedNode): boolean {
-  // TODO: Could make the code below smarter by removing some of the redundancy by creating a recursive function, but did not bother now
-  const siteUri = subject.site().uri
-  return (
-    subject.uri === siteUri ||
-    subject.uri === siteUri + 'profile/' ||
-    subject.uri === siteUri + 'profile/card' ||
-    subject.uri === siteUri + 'settings/' ||
-    subject.uri === siteUri + 'settings/prefs.ttl' ||
-    subject.uri === siteUri + 'settings/privateTypeIndex.ttl' ||
-    subject.uri === siteUri + 'settings/publicTypeIndex.ttl' ||
-    subject.uri === siteUri + 'settings/serverSide.ttl'
-  )
 }
 
 export default pane
