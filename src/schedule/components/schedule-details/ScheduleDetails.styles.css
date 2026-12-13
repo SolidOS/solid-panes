@@ -307,13 +307,30 @@
 
   .author-fields > div > div:first-child > div {
     display: grid !important;
-    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 24px;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 42px;
     align-items: end;
     gap: 12px;
     padding: 8px 16px !important;
     border: 0 !important;
     border-radius: 0 !important;
     counter-increment: schedule-author;
+  }
+
+  .schedule-pane__author-labels {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 42px;
+    gap: 12px;
+    padding: 8px 16px 0;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-pane__author-labels span:first-child {
+    grid-column: 2;
+  }
+
+  .schedule-pane__author-labels span:last-child {
+    grid-column: 3;
   }
 
   .author-fields > div > div:first-child > div::before {
@@ -360,12 +377,21 @@
   .author-fields [data-testid='deleteButtonWithCheck'] {
     grid-column: 4;
     grid-row: 1;
+    box-sizing: content-box !important;
     width: 18px !important;
     height: 18px !important;
     align-self: center;
     justify-self: center;
     margin: 0 !important;
+    padding: 12px !important;
+    background: transparent !important;
+    border-radius: 5px;
     cursor: pointer;
+  }
+
+  .author-fields [data-testid='deleteButtonWithCheck']:hover,
+  .author-fields [data-testid='deleteButtonWithCheck']:focus-visible {
+    background: var(--solid-ui-color-primary-hover, #e6dcff) !important;
   }
 
   .author-fields div[style*='position: relative'] {
@@ -396,7 +422,16 @@
     }
 
     .author-fields > div > div:first-child > div {
-      grid-template-columns: 32px minmax(0, 1fr) 24px;
+      grid-template-columns: 32px minmax(0, 1fr) 42px;
+    }
+
+    .schedule-pane__author-labels {
+      grid-template-columns: 32px minmax(0, 1fr) 42px;
+    }
+
+    .schedule-pane__author-labels span:last-child {
+      grid-column: 2;
+      grid-row: 2;
     }
 
     .author-fields div:has(> .formFieldName):nth-child(2) {
@@ -418,7 +453,16 @@
   }
 
   .author-fields > div > div:first-child > div {
-    grid-template-columns: 32px minmax(0, 1fr) 24px;
+    grid-template-columns: 32px minmax(0, 1fr) 42px;
+  }
+
+  .schedule-pane__author-labels {
+    grid-template-columns: 32px minmax(0, 1fr) 42px;
+  }
+
+  .schedule-pane__author-labels span:last-child {
+    grid-column: 2;
+    grid-row: 2;
   }
 
   .author-fields div:has(> .formFieldName):nth-child(2) {
