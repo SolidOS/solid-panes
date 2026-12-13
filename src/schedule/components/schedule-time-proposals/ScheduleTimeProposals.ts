@@ -6,7 +6,6 @@ import { WebComponent, widgets } from 'solid-ui'
 
 import { annotateScheduleForm } from '../../annotateScheduleForm'
 
-import '~icons/lucide/info'
 import styles from './ScheduleTimeProposals.styles.css'
 
 export type ScheduleTimeProposalsForm = {
@@ -69,6 +68,10 @@ export default class ScheduleTimeProposals extends WebComponent {
         this.form.document,
         this.form.onError
       )
+      const label = this.ownerDocument.createElement('div')
+      label.className = 'schedule-pane__time-proposals-label'
+      label.textContent = this.allDay ? 'Date' : 'Date and time'
+      form.insertBefore(label, form.firstChild)
       form.classList.add('schedule-pane__time-proposals-form')
       this.observeForm(container)
       const generatedAdd = container.querySelector(
@@ -84,12 +87,6 @@ export default class ScheduleTimeProposals extends WebComponent {
 
   render () {
     return html`
-      <div class="schedule-pane__time-proposals-info">
-        <icon-lucide-info aria-hidden="true"></icon-lucide-info>
-        <span>${this.allDay
-          ? 'Each option is a date and lasts 1 day.'
-          : 'Each option is a date and time.'}</span>
-      </div>
       <div class="schedule-pane__time-proposals-container">
         ${this.renderForm()}
       </div>
