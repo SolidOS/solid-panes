@@ -125,10 +125,19 @@ export default class ScheduleDetails extends WebComponent {
     })
   }
 
+  private addAuthorLabels = (authors: HTMLElement) => {
+    if (authors.querySelector('.schedule-pane__author-labels')) return
+    const labels = this.ownerDocument.createElement('div')
+    labels.className = 'schedule-pane__author-labels'
+    labels.innerHTML = '<span>Name</span><span>Email</span>'
+    authors.prepend(labels)
+  }
+
   private observeAuthors () {
     this.authorsObserver?.disconnect()
     const authors = this.renderRoot.querySelector<HTMLElement>('.author-fields')
     if (!authors) return
+    this.addAuthorLabels(authors)
     this.labelAuthors()
     this.authorsObserver ??= new MutationObserver(() => {
       this.labelAuthors()
