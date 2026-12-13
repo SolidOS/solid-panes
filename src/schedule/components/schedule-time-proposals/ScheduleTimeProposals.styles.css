@@ -1,0 +1,179 @@
+:host {
+  display: block;
+
+
+  .schedule-pane__time-proposals {
+    counter-reset: schedule-proposal;
+  }
+
+  .schedule-pane__section-generated-add {
+    display: none !important;
+  }
+
+  .schedule-pane__panel {
+    box-sizing: border-box;
+    max-width: 100%;
+    margin: 0 0 16px;
+    padding: 24px !important;
+    border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 5px;
+  }
+
+  .schedule-pane__form-heading {
+    margin: 8px 0 20px !important;
+    padding: 0;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-2xl, 1.5rem) !important;
+    font-weight: 600;
+  }
+
+  .schedule-pane__panel .formFieldValue {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .schedule-pane__panel .formFieldName {
+    color: var(--solid-ui-color-gray-600, #4A5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-pane__panel .formFieldName a {
+    color: inherit !important;
+  }
+
+  .schedule-pane__panel .schedule-pane__form-control {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--solid-ui-clickable-area, 42px);
+    min-width: 0;
+    height: var(--solid-ui-clickable-area, 42px);
+    flex: 1 1 auto;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #fff) !important;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    margin-block-start: 0;
+  }
+
+  .schedule-pane__time-proposals-form {
+    padding: 16px !important;
+    border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 8px;
+    background: var(--solid-ui-color-gray-50, #f9fafb);
+  }
+
+  .schedule-pane__time-proposals-label {
+    margin: 0 0 12px calc(32px + 12px);
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-pane__time-proposals-form > .schedule-pane__form-heading {
+    display: none !important;
+  }
+
+  .schedule-pane__time-proposal {
+    display: grid !important;
+    grid-template-columns: 32px minmax(0, 1fr) 42px;
+    align-items: end;
+    gap: 5px 12px;
+    margin: 0;
+    padding: 8px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent;
+    counter-increment: schedule-proposal;
+  }
+
+  .schedule-pane__time-proposal::before {
+    content: counter(schedule-proposal);
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: center;
+    border-radius: 5px;
+    background: var(--solid-ui-color-lavender-100, #ede9fe);
+    color: var(--solid-ui-color-primary, #7c4dff);
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .schedule-pane__time-proposal .formFieldName {
+    display: none !important;
+  }
+
+  .schedule-pane__time-proposal .formFieldValue {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    width: 100% !important;
+  }
+
+  .schedule-pane__time-proposal input {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0;
+    flex: 1 1 auto;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #fff) !important;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    margin: 0 !important;
+  }
+
+  .schedule-pane__time-proposal [data-testid='deleteButtonWithCheck'] {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    width: 18px !important;
+    height: 18px !important;
+    align-self: center;
+    justify-self: center;
+    margin: 0 !important;
+    padding: 12px !important;
+    box-sizing: content-box !important;
+    background: transparent !important;
+    border-radius: 5px;
+  }
+
+  .schedule-pane__time-proposal [data-testid='deleteButtonWithCheck']:hover,
+  .schedule-pane__time-proposal [data-testid='deleteButtonWithCheck']:focus-visible {
+    background: var(--solid-ui-color-primary-hover, #e6dcff) !important;
+  }
+
+  .schedule-pane__time-proposal > div[style*='position: relative'] {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+
+  .schedule-pane__time-proposal > div[style*='position: relative'] > div {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50%;
+    z-index: 10000;
+    max-width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
+  @media (max-width: 768px) {
+    .schedule-pane__time-proposals-form {
+      padding: 12px !important;
+    }
+
+    .schedule-pane__time-proposal {
+      gap: 8px;
+    }
+  }
+}
