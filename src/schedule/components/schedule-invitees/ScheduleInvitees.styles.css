@@ -1,0 +1,160 @@
+:host {
+  display: block;
+
+  .schedule-pane__invitees-label {
+    margin: 0 0 12px calc(32px + 12px);
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-pane__section-generated-add {
+    display: none !important;
+  }
+
+  .schedule-pane__panel {
+    box-sizing: border-box;
+    max-width: 100%;
+    margin: 0 0 16px;
+    padding: 24px !important;
+    border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 5px;
+  }
+
+  .schedule-pane__form-heading {
+    margin: 8px 0 20px !important;
+    padding: 0;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-2xl, 1.5rem) !important;
+    font-weight: 600;
+  }
+
+  .schedule-pane__panel .formFieldName {
+    color: var(--solid-ui-color-gray-600, #4A5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-pane__panel .formFieldName a {
+    color: inherit !important;
+  }
+
+  .schedule-pane__panel .schedule-pane__form-control {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--solid-ui-clickable-area, 42px);
+    height: var(--solid-ui-clickable-area, 42px);
+    margin-block-start: 0;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #fff) !important;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+  }
+
+  .schedule-pane__panel .formFieldValue {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .schedule-pane__panel > div > div:first-child {
+    counter-reset: schedule-invitee;
+  }
+
+  .schedule-pane__panel .hoverControl {
+    display: grid !important;
+    grid-template-columns: 32px minmax(0, 1fr) 42px;
+    gap: 5px 12px;
+    align-items: center;
+    counter-increment: schedule-invitee;
+  }
+
+  .schedule-pane__panel .hoverControl::before {
+    content: counter(schedule-invitee);
+    display: grid;
+    place-items: center;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 32px;
+    height: 32px;
+    border-radius: 5px;
+    background: var(--solid-ui-color-lavender-100, #ede9fe);
+    color: var(--solid-ui-color-primary, #7c4dff);
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .schedule-pane__panel .hoverControl > .formFieldName {
+    display: none !important;
+  }
+
+  .schedule-pane__panel .hoverControl > .formFieldValue {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100% !important;
+  }
+
+  .schedule-pane__panel .hoverControl > .formFieldValue > input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #fff) !important;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    margin: 0 !important;
+  }
+
+  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck'],
+  .schedule-pane__panel .hoverControl > div[style*='position: relative'] {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    justify-self: center;
+  }
+
+  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck'] {
+    display: block !important;
+    box-sizing: content-box !important;
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    float: none !important;
+    background: transparent !important;
+    border-radius: 5px;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck']:hover,
+  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck']:focus-visible {
+    background: var(--solid-ui-color-primary-hover, #e6dcff) !important;
+  }
+
+  .schedule-pane__panel div:has(> [data-testid='deleteButtonWithCheck']) > div[style*='position: relative'] > div {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50%;
+    z-index: 10000;
+    max-width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
+  @media (max-width: 768px) {
+    .schedule-pane__panel {
+      padding: 16px !important;
+    }
+
+    .schedule-pane__panel .hoverControl {
+      grid-template-columns: 32px minmax(0, 1fr) 42px;
+    }
+  }
+}
