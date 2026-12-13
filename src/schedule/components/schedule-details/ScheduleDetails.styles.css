@@ -1,8 +1,9 @@
 :host {
-  display: block;
+  display: grid;
+  row-gap: 15px;
 
   .formFieldName {
-    color: var(--solid-ui-color-gray-600, #4a5565);
+    color: var(--solid-ui-color-gray-600, #4A5565);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
@@ -21,13 +22,19 @@
   textarea,
   select {
     box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--solid-ui-clickable-area, 42px);
     min-width: 0;
+    height: var(--solid-ui-clickable-area, 42px);
     border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
     border-radius: 5px !important;
     padding: 10px !important;
     background: var(--solid-ui-color-white, #ffffff) !important;
-    color: var(--solid-ui-color-gray-700, #364153) !important;
-    font-size: inherit;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    margin-block-start: 0;
   }
 
   .formFieldValue > input,
@@ -66,7 +73,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 24px;
-    margin: 8px 0;
+    margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
     border-radius: 5px;
@@ -153,6 +160,7 @@
   .comment {
     align-self: start !important;
     width: 100%;
+    margin-top: 0;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -173,7 +181,7 @@
   .duration .formFieldName {
     width: auto !important;
     padding: 0 !important;
-    color: var(--solid-ui-color-gray-600, #4a5565);
+    color: var(--solid-ui-color-gray-600, #4A5565);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
@@ -206,7 +214,7 @@
 
   .comment > div > div:first-child {
     width: auto !important;
-    color: var(--solid-ui-color-gray-600, #4a5565);
+    color: var(--solid-ui-color-gray-600, #4A5565);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
@@ -222,9 +230,8 @@
 
   .comment textarea {
     display: block;
-    width: 100% !important;
-    max-width: 100% !important;
     min-height: 96px;
+    height: auto;
     margin: 0 !important;
     box-sizing: border-box;
     resize: vertical;
@@ -232,8 +239,10 @@
     border-radius: 5px !important;
     padding: 10px !important;
     background: var(--solid-ui-color-white, #ffffff) !important;
-    color: var(--solid-ui-color-gray-700, #364153) !important;
-    font-size: inherit;
+    color: var(--solid-ui-color-gray-900, #101828) !important;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    font-weight: 500;
+    line-height: 1.6;
   }
 
   .comment textarea::placeholder {
@@ -254,7 +263,7 @@
   }
 
   .authors {
-    margin-top: 24px;
+    margin-top: 0;
     border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
     border-radius: 5px;
   }
