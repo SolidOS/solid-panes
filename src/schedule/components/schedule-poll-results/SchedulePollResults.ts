@@ -113,9 +113,31 @@ export default class SchedulePollResults extends WebComponent {
     this.renderRoot.querySelector('.schedule-poll-results__availability-actions')?.appendChild(refreshButton)
 
     const responses = kb.each(invitation, ns.sched('response'))
-    const respondents = responses
+    const responseAuthors = responses
       .map(response => kb.any(response as NamedNode, ns.dc('author')))
       .filter((respondent): respondent is NamedNode => respondent?.termType === 'NamedNode')
+    const normalizeEmail = (person: NamedNode) => (
+      kb.any(person, ns.foaf('mbox'))?.value
+        .replace(/^mailto:/, '')
+        .trim()
+        .toLowerCase()
+    )
+    const meEmail = normalizeEmail(me)
+    const isMe = (person: NamedNode) => (
+      person.sameTerm(me) || (meEmail !== '' && normalizeEmail(person) === meEmail)
+    )
+    const respondents = [...new Map(
+      [
+        ...responseAuthors,
+        ...kb.each(invitation, ns.sched('invitee'))
+          .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
+          .filter(invitee => !isMe(invitee)),
+        me
+      ].map(respondent => [
+        normalizeEmail(respondent) || respondent.toNT(),
+        respondent
+      ] as const)
+    ).values()]
     const insertables: Statement[] = []
     const id = widgets.newThing(resultsDoc).uri
     let myResponse: NamedNode | null = null
@@ -269,11 +291,14 @@ export default class SchedulePollResults extends WebComponent {
         emailElement.className = 'schedule-poll-results__person-email'
         details.appendChild(emailElement)
         const updatePerson = () => {
-          name.textContent = kb.any(respondent, ns.foaf('name'))?.value || utils.label(respondent)
-          avatar.textContent = name.textContent.trim().charAt(0).toUpperCase()
+          const personName = kb.any(respondent, ns.foaf('name'))?.value || ''
           const email = kb.any(respondent, ns.foaf('mbox'))
-          emailElement.textContent = email?.value.replace(/^mailto:/, '') || ''
-          emailElement.hidden = !email
+          const emailValue = email?.value.replace(/^mailto:/, '') || ''
+          const displayName = personName || emailValue || 'Participant'
+          name.textContent = displayName
+          avatar.textContent = displayName.trim().charAt(0).toUpperCase()
+          emailElement.textContent = emailValue
+          emailElement.hidden = !(personName && emailValue)
         }
         updatePerson()
         fetcher.nowOrWhenFetched(respondent.doc().uri, undefined, ok => {
@@ -412,6 +437,7 @@ export default class SchedulePollResults extends WebComponent {
         editButton.addEventListener('click', this.context.onEdit)
         actions.appendChild(editButton)
       }
+      actions.appendChild(this.context.newInstanceButton())
     }
     this.renderPoll()
   }
