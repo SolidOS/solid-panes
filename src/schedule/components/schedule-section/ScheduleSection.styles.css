@@ -11,7 +11,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 24px;
-    padding: 24px;
+    padding: 16px 24px;
     border-bottom: 1px solid var(--solid-ui-color-gray-200, #e5e7eb);
   }
 
@@ -37,6 +37,7 @@
   }
 
   icon-lucide-calendar-days,
+  icon-lucide-square-dashed-text,
   icon-lucide-user-round-plus {
     width: 20px;
     height: 20px;

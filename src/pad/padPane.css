@@ -1,5 +1,9 @@
+.pad-pane-root {
+  display: block;
+}
+
 .pad-layout {
-  background-color: white;
+  background-color: var(--solid-ui-color-white, #ffffff);
   min-width: 94%;
   margin-right: 3%;
   margin-left: 3%;
@@ -26,15 +30,29 @@
   align-items: center;
 }
 
+.pad-subscription-status {
+  min-height: 1.5rem;
+  color: var(--solid-ui-color-gray-600, #4a5565);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
+}
+
+.pad-subscription-status[data-state='live'] {
+  color: var(--solid-ui-color-primary, #7c4dff);
+}
+
+.pad-subscription-status[data-state='fallback'] {
+  color: var(--solid-ui-color-error, #b00020);
+}
+
 .pad-cell {
   flex: 1 1 auto;
 }
 
 .pad-new-instance-message {
-  font-size: 140%;
+  font-size: var(--solid-ui-font-size-lg, 1.125rem);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .pad-controls .pad-cell {
     flex: 1 1 100%;
   }

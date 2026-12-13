@@ -5,6 +5,7 @@ import type { NamedNode } from 'rdflib'
 import { WebComponent, widgets } from 'solid-ui'
 
 import { annotateScheduleForm } from '../../annotateScheduleForm'
+import styles from './ScheduleInvitees.styles.css'
 
 export type ScheduleInviteesForm = {
   subject: NamedNode
@@ -15,12 +16,10 @@ export type ScheduleInviteesForm = {
 
 @customElement('solid-panes-schedule-invitees')
 export default class ScheduleInvitees extends WebComponent {
+  static styles = styles
+
   @property({ attribute: false })
   accessor form: ScheduleInviteesForm | undefined
-
-  createRenderRoot () {
-    return this
-  }
 
   activateAddControl () {
     this.querySelector<HTMLElement>(

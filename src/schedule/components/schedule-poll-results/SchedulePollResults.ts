@@ -4,14 +4,18 @@ import { graph, Query, st, sym, variable, type Literal, type NamedNode, type Nod
 import { WebComponent, login, matrix, ns, utils, widgets } from 'solid-ui'
 
 import 'solid-ui/components/button'
-import '~icons/lucide/pencil'
+import 'solid-ui/components/combobox'
+import 'solid-ui/components/combobox-option'
+import '~icons/lucide/square-pen'
 import '~icons/lucide/refresh-cw'
+import '../schedule-share'
+import styles from './SchedulePollResults.styles.css'
 
 type ScheduleStore = ReturnType<typeof graph>
 
 type ResponseQueryVars = {
   time: ReturnType<typeof variable>
-  author: ReturnType<typeof variable>
+  respondent: ReturnType<typeof variable>
   value: ReturnType<typeof variable>
   resp: ReturnType<typeof variable>
   cell: ReturnType<typeof variable>
@@ -21,6 +25,12 @@ type MatrixOptionsLike = {
   set_x: RdfNode[]
   set_y: RdfNode[]
   cellFunction?: (cell: HTMLElement, x: RdfNode, y: RdfNode, value: NamedNode | null) => string
+}
+
+type ScheduleCombobox = HTMLElement & {
+  disabled: boolean
+  placeholder: string
+  value: string
 }
 
 export type SchedulePollResultsContext = {
@@ -38,21 +48,23 @@ export type SchedulePollResultsContext = {
 
 @customElement('solid-panes-schedule-poll-results')
 export default class SchedulePollResults extends WebComponent {
+  static styles = styles
+
   @property({ attribute: false })
   accessor context: SchedulePollResultsContext | undefined
 
-  createRenderRoot () {
-    return this
+  private get headerContent () {
+    return this.renderRoot.querySelector<HTMLElement>('.schedule-poll-results__heading')
   }
 
-  private get content () {
-    return this.querySelector<HTMLElement>('.schedule-poll-results__content')
+  private get matrixContainer () {
+    return this.renderRoot.querySelector<HTMLElement>('.schedule-poll-results__matrix-container')
   }
 
   private clearContent () {
-    const content = this.content
-    if (content) while (content.firstChild) content.removeChild(content.firstChild)
-    return content
+    const matrixContainer = this.matrixContainer
+    if (matrixContainer) while (matrixContainer.firstChild) matrixContainer.removeChild(matrixContainer.firstChild)
+    return matrixContainer
   }
 
   private refreshCellColor (cell: HTMLElement, value: NamedNode) {
@@ -64,10 +76,6 @@ export default class SchedulePollResults extends WebComponent {
   }
 
   private displayMatrix (
-    content: HTMLElement,
-    query: Query,
-    variables: ResponseQueryVars,
-    options: MatrixOptionsLike,
     dataPointForNT: Record<string, NamedNode>,
     possibleTimes: Literal[],
     me: NamedNode
@@ -80,6 +88,7 @@ export default class SchedulePollResults extends WebComponent {
       context.onError(false, 'Poll responses require a fetcher and update manager.')
       return
     }
+    this.renderRoot.querySelector('[aria-label="Refresh responses"]')?.remove()
     const refreshButton = dom.createElement('solid-ui-button')
     refreshButton.setAttribute('variant', 'ghost')
     refreshButton.setAttribute('type', 'button')
@@ -97,43 +106,16 @@ export default class SchedulePollResults extends WebComponent {
           context.onError(false, 'Could not refresh responses: ' + body)
           return
         }
-        this.querySelector<HTMLElement & { refresh?: () => void }>('.matrix')?.refresh?.()
+        this.renderPoll()
         refreshButton.removeAttribute('disabled')
       })
     })
-    this.querySelector('.schedule-poll-results__actions')?.appendChild(refreshButton)
-
-    options.cellFunction = (cell, x, y, value) => {
-      if (value !== null) {
-        fetcher.nowOrWhenFetched(value.uri.split('#')[0], undefined, ok => {
-          if (ok) this.refreshCellColor(cell, value)
-        })
-      }
-      if (y.sameTerm(me)) {
-        const callbackFunction = () => {
-          if (value !== null) this.refreshCellColor(cell, value)
-          return ''
-        }
-        if (!x) return ''
-        const cellSubject = dataPointForNT[x.toNT()]
-        const selector = widgets.makeSelectForOptions(
-          dom,
-          kb,
-          cellSubject,
-          ns.sched('availabilty'),
-          context.possibleAvailabilities,
-          { nullLabel: 'Select availability' },
-          resultsDoc,
-          callbackFunction
-        )
-        cell.appendChild(selector)
-      } else if (value !== null) {
-        cell.textContent = utils.label(value)
-      }
-      return ''
-    }
+    this.renderRoot.querySelector('.schedule-poll-results__availability-actions')?.appendChild(refreshButton)
 
     const responses = kb.each(invitation, ns.sched('response'))
+    const respondents = responses
+      .map(response => kb.any(response as NamedNode, ns.dc('author')))
+      .filter((respondent): respondent is NamedNode => respondent?.termType === 'NamedNode')
     const insertables: Statement[] = []
     const id = widgets.newThing(resultsDoc).uri
     let myResponse: NamedNode | null = null
@@ -159,22 +141,157 @@ export default class SchedulePollResults extends WebComponent {
       insertables.push(st(dataPoint, ns.cal('dtstart'), possibleTime, resultsDoc))
       dataPointForNT[possibleTime.toNT()] = dataPoint
     })
-    const renderMatrix = () => {
+    const renderResponseMatrix = () => {
       if (!this.isConnected || this.context !== context) return
-      const matrixElement = matrix.matrixForQuery(
+      const query = new Query('Responses', 0)
+      const variables = {
+        time: variable('time'),
+        respondent: variable('respondent'),
+        value: variable('value'),
+        resp: variable('resp'),
+        cell: variable('cell')
+      } satisfies ResponseQueryVars
+      query.vars.push(variables.time, variables.respondent, variables.value, variables.resp, variables.cell)
+      query.pat.add(invitation, ns.sched('response'), variables.resp)
+      query.pat.add(variables.resp, ns.dc('author'), variables.respondent)
+      query.pat.add(variables.resp, ns.sched('cell'), variables.cell)
+      query.pat.add(variables.cell, ns.sched('availabilty'), variables.value)
+      query.pat.add(variables.cell, ns.cal('dtstart'), variables.time)
+
+      const options: MatrixOptionsLike = {
+        set_x: possibleTimes,
+        set_y: respondents
+      }
+      options.set_y = options.set_y.filter(respondent => !respondent.sameTerm(me))
+      options.set_y.push(me)
+      options.cellFunction = (cell, x, y, value) => {
+        if (value !== null) {
+          fetcher.nowOrWhenFetched(value.uri.split('#')[0], undefined, ok => {
+            if (ok) this.refreshCellColor(cell, value)
+          })
+        }
+        if (y.sameTerm(me)) {
+          if (!x) return ''
+          const cellSubject = dataPointForNT[x.toNT()]
+          const combobox = dom.createElement('solid-ui-combobox') as ScheduleCombobox
+          combobox.className = 'schedule-poll-results__availability-select'
+          combobox.setAttribute('select-only', '')
+          combobox.setAttribute('aria-label', 'Select your availability')
+          combobox.setAttribute('placeholder', 'Select your availability')
+          context.possibleAvailabilities.forEach(availability => {
+            const option = dom.createElement('solid-ui-combobox-option')
+            option.setAttribute('value', availability.uri)
+            option.textContent = utils.label(availability)
+            combobox.appendChild(option)
+          })
+          combobox.placeholder = 'Select your availability'
+          const currentAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+          if (currentAvailability?.termType === 'NamedNode') combobox.value = currentAvailability.value
+          combobox.addEventListener('change', event => {
+            const selectedValue = (event as CustomEvent<{ option: { value: string } }>).detail.option.value
+            const deletes = kb.each(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+              .map(value => st(cellSubject, ns.sched('availabilty'), value, resultsDoc))
+            combobox.disabled = true
+            updater.update(deletes, [st(cellSubject, ns.sched('availabilty'), sym(selectedValue), resultsDoc)], (_uri, success, errorBody) => {
+              combobox.disabled = false
+              if (!success) context.onError(false, errorBody || 'Could not save availability.')
+            })
+          })
+          cell.appendChild(combobox)
+        } else if (value !== null) {
+          cell.textContent = utils.label(value)
+        } else {
+          cell.textContent = '—'
+        }
+        return ''
+      }
+      const responseMatrix: HTMLTableElement = matrix.matrixForQuery(
         dom,
         query,
         variables.time,
-        variables.author,
+        variables.respondent,
         variables.value,
         options,
         () => {}
       )
-      matrixElement.setAttribute('class', 'matrix')
-      content.appendChild(matrixElement)
+      responseMatrix.setAttribute('class', 'matrix schedule-poll-results__response-matrix')
+      const formatTime = (possibleTime: Literal) => {
+        const dateOptions: Intl.DateTimeFormatOptions = {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        }
+        if (possibleTime.value.includes('T')) {
+          dateOptions.hour = 'numeric'
+          dateOptions.minute = '2-digit'
+        } else {
+          dateOptions.timeZone = 'UTC'
+        }
+        return new Date(possibleTime.value).toLocaleString('en-US', dateOptions)
+      }
+      const headerCells = responseMatrix.querySelectorAll<HTMLTableCellElement>('tr:first-child > td')
+      headerCells.forEach(cell => cell.removeAttribute('style'))
+      headerCells[0].textContent = 'People'
+      const sortedTimes = [...new Map(possibleTimes.map(time => [time.toNT(), time])).values()]
+        .sort((a, b) => a.toNT() < b.toNT() ? -1 : a.toNT() > b.toNT() ? 1 : 0)
+      sortedTimes.forEach((possibleTime, index) => {
+        const headerCell = headerCells[index + 1]
+        if (!headerCell) return
+        headerCell.replaceChildren()
+        const optionLabel = dom.createElement('span')
+        optionLabel.className = 'schedule-poll-results__matrix-option-label'
+        optionLabel.textContent = `Option ${index + 1}`
+        const date = dom.createElement('span')
+        date.className = 'schedule-poll-results__matrix-date'
+        date.textContent = formatTime(possibleTime)
+        headerCell.append(optionLabel, date)
+      })
+      responseMatrix.querySelectorAll<HTMLTableRowElement>('tr:not(:first-child)').forEach(row => {
+        const rowData = row as HTMLTableRowElement & { dataValueNT?: string }
+        const respondent = [...respondents, me].find(candidate => candidate.toNT() === rowData.dataValueNT)
+        const previousCell = row.firstElementChild
+        if (!respondent || !previousCell) return
+        const respondentCell = dom.createElement('td')
+        previousCell.replaceWith(respondentCell)
+        const person = dom.createElement('span')
+        person.className = 'schedule-poll-results__person'
+        const details = dom.createElement('span')
+        details.className = 'schedule-poll-results__person-details'
+        const name = dom.createElement('span')
+        name.className = 'schedule-poll-results__person-name'
+        const avatar = dom.createElement('span')
+        avatar.className = 'schedule-poll-results__person-avatar'
+        avatar.setAttribute('aria-hidden', 'true')
+        person.append(avatar, details)
+        details.appendChild(name)
+        const emailElement = dom.createElement('span')
+        emailElement.className = 'schedule-poll-results__person-email'
+        details.appendChild(emailElement)
+        const updatePerson = () => {
+          name.textContent = kb.any(respondent, ns.foaf('name'))?.value || utils.label(respondent)
+          avatar.textContent = name.textContent.trim().charAt(0).toUpperCase()
+          const email = kb.any(respondent, ns.foaf('mbox'))
+          emailElement.textContent = email?.value.replace(/^mailto:/, '') || ''
+          emailElement.hidden = !email
+        }
+        updatePerson()
+        fetcher.nowOrWhenFetched(respondent.doc().uri, undefined, ok => {
+          if (ok && this.isConnected && this.context === context) updatePerson()
+        })
+        respondentCell.appendChild(person)
+      })
+      const peopleCount = this.renderRoot.querySelector<HTMLElement>('[data-poll-people-count]')
+      if (peopleCount) peopleCount.textContent = `${options.set_y.length} ${options.set_y.length === 1 ? 'person' : 'people'}`
+      const matrixContainer = this.matrixContainer
+      if (!matrixContainer) {
+        context.onError(false, 'Poll results could not find the availability table.')
+        return
+      }
+      matrixContainer.replaceChildren(responseMatrix)
     }
     if (!insertables.length) {
-      renderMatrix()
+      renderResponseMatrix()
       return
     }
     updater.update([], insertables, (uri, success, errorBody) => {
@@ -182,7 +299,7 @@ export default class SchedulePollResults extends WebComponent {
         context.onError(false, errorBody || 'Could not save poll responses.')
         return
       }
-      renderMatrix()
+      renderResponseMatrix()
     })
   }
 
@@ -195,39 +312,67 @@ export default class SchedulePollResults extends WebComponent {
       context.onError(false, 'Poll responses require a fetcher and update manager.')
       return
     }
+    const heading = this.headerContent
     const title = kb.any(invitation, ns.cal('summary'))
     const comment = kb.any(invitation, ns.cal('comment'))
     const location = kb.any(invitation, ns.cal('location'))
-    if (title) content.appendChild(Object.assign(context.dom.createElement('h3'), { textContent: title.value }))
-    if (location) content.appendChild(Object.assign(context.dom.createElement('address'), { textContent: location.value }))
-    if (comment) content.appendChild(Object.assign(context.dom.createElement('p'), { textContent: comment.value }))
-    const author = kb.any(invitation, ns.dc('author')) as NamedNode | null
-    const authorName = author && kb.any(author, ns.foaf('name'))
-    if (authorName) content.appendChild(Object.assign(context.dom.createElement('p'), { textContent: authorName.value }))
-
-    const query = new Query('Responses', 0)
-    const variables = {
-      time: variable('time'),
-      author: variable('author'),
-      value: variable('value'),
-      resp: variable('resp'),
-      cell: variable('cell')
-    } satisfies ResponseQueryVars
-    query.vars.push(variables.time, variables.author, variables.value, variables.resp, variables.cell)
-    query.pat.add(invitation, ns.sched('response'), variables.resp)
-    query.pat.add(variables.resp, ns.dc('author'), variables.author)
-    query.pat.add(variables.resp, ns.sched('cell'), variables.cell)
-    query.pat.add(variables.cell, ns.sched('availabilty'), variables.value)
-    query.pat.add(variables.cell, ns.cal('dtstart'), variables.time)
-
-    const options: MatrixOptionsLike = {
-      set_x: kb.each(subject, ns.sched('option')).map(option =>
-        kb.any(option as NamedNode, ns.cal('dtstart'))
-      ).filter((time): time is Literal => time?.termType === 'Literal'),
-      set_y: kb.each(subject, ns.sched('response')).map(response =>
-        kb.any(response as NamedNode, ns.dc('author'))
-      ).filter((person): person is RdfNode => !!person)
+    const organizerNames = kb.each(invitation, ns.dc('author'))
+      .map(organizer => {
+        const name = kb.any(organizer as NamedNode, ns.foaf('name')) ||
+          kb.any(organizer as NamedNode, ns.vcard('fn')) ||
+          kb.any(organizer as NamedNode, ns.foaf('nick'))
+        if (name?.value) return name.value
+        const email = kb.any(organizer as NamedNode, ns.foaf('mbox'))
+        return email?.value ? email.value.replace(/^mailto:/, '') : undefined
+      })
+      .filter((name): name is string => typeof name === 'string' && !/^id\d+$/.test(name))
+    const duration = kb.any(subject, ns.sched('durationInDays')) || kb.any(subject, ns.sched('durationInMinutes'))
+    const durationUnit = kb.any(subject, ns.sched('durationInDays')) ? 'day' : 'minute'
+    const optionCount = kb.each(subject, ns.sched('option')).length
+    const peopleCount = kb.each(invitation, ns.sched('response')).length
+    if (heading) {
+      const titleElement = heading.querySelector<HTMLElement>('[data-poll-title]')
+      if (titleElement) {
+        titleElement.textContent = title?.value || ''
+        titleElement.hidden = !title
+      }
+      const locationElement = heading.querySelector<HTMLElement>('[data-poll-location]')
+      if (locationElement) {
+        locationElement.textContent = location?.value || ''
+        locationElement.hidden = !location
+      }
+      const organizerElement = heading.querySelector<HTMLElement>('[data-poll-organizer]')
+      if (organizerElement) {
+        organizerElement.replaceChildren()
+        if (organizerNames.length) {
+          const label = this.ownerDocument.createElement('span')
+          label.className = 'schedule-poll-results__organizer-label'
+          label.textContent = 'Organized by '
+          const names = this.ownerDocument.createElement('strong')
+          names.className = 'schedule-poll-results__organizer-names'
+          names.textContent = organizerNames.join(', ')
+          organizerElement.append(label, names)
+        }
+        organizerElement.hidden = organizerNames.length === 0
+      }
+      const durationBadge = heading.querySelector<HTMLElement>('[data-poll-duration]')
+      if (durationBadge) {
+        durationBadge.textContent = duration
+          ? `${duration.value} ${durationUnit}${duration.value === '1' ? '' : 's'}`
+          : ''
+        durationBadge.hidden = !duration
+      }
+      const optionsBadge = heading.querySelector<HTMLElement>('[data-poll-options]')
+      if (optionsBadge) optionsBadge.textContent = `${optionCount} option${optionCount === 1 ? '' : 's'}`
+      const peopleBadge = heading.querySelector<HTMLElement>('[data-poll-people-count]')
+      if (peopleBadge) peopleBadge.textContent = `${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`
+      const commentElement = heading.querySelector<HTMLElement>('[data-poll-comment]')
+      if (commentElement) {
+        commentElement.textContent = comment?.value || ''
+        commentElement.hidden = !comment
+      }
     }
+
     const possibleTimes = kb.each(invitation, ns.sched('option')).map(option =>
       kb.any(option as NamedNode, ns.cal('dtstart'))
     ).filter((time): time is Literal => time?.termType === 'Literal')
@@ -238,9 +383,7 @@ export default class SchedulePollResults extends WebComponent {
       if (!this.isConnected || this.context !== context) return
       const me = loginContext.me
       if (!me) return
-      options.set_y = options.set_y.filter(person => !person.sameTerm(me))
-      options.set_y.push(me)
-      this.displayMatrix(content, query, variables, options, dataPointForNT, possibleTimes, me)
+      this.displayMatrix(dataPointForNT, possibleTimes, me)
     } catch (error) {
       context.onError(false, error instanceof Error ? error.message : String(error))
     }
@@ -248,7 +391,7 @@ export default class SchedulePollResults extends WebComponent {
 
   updated (changed: PropertyValues<this>) {
     if (!changed.has('context')) return
-    const actions = this.querySelector('.schedule-poll-results__actions')
+    const actions = this.renderRoot.querySelector('.schedule-poll-results__actions')
     actions?.replaceChildren()
     if (!this.context) {
       this.clearContent()
@@ -257,26 +400,66 @@ export default class SchedulePollResults extends WebComponent {
     if (actions) {
       if (this.context.canEdit) {
         const editButton = this.ownerDocument.createElement('solid-ui-button')
-        editButton.setAttribute('variant', 'ghost')
+        editButton.setAttribute('variant', 'secondary')
         editButton.setAttribute('type', 'button')
         editButton.setAttribute('aria-label', 'Edit poll')
         editButton.setAttribute('title', 'Edit poll')
-        const editIcon = this.ownerDocument.createElement('icon-lucide-pencil')
-        editIcon.setAttribute('slot', 'icon')
+        const editIcon = this.ownerDocument.createElement('icon-lucide-square-pen')
+        editIcon.setAttribute('slot', 'left-icon')
         editIcon.setAttribute('aria-hidden', 'true')
         editButton.appendChild(editIcon)
+        editButton.append('Edit')
         editButton.addEventListener('click', this.context.onEdit)
         actions.appendChild(editButton)
       }
-      actions.appendChild(this.context.newInstanceButton())
     }
     this.renderPoll()
   }
 
   render () {
     return html`
-      <div class="schedule-poll-results__content"></div>
-      <div class="schedule-poll-results__actions"></div>
+      <header class="schedule-poll-results__header">
+        <div class="schedule-poll-results__heading">
+          <p class="schedule-poll-results__eyebrow">Availability poll</p>
+          <h1 data-poll-title hidden></h1>
+          <address data-poll-location hidden></address>
+          <p class="schedule-poll-results__organizer" data-poll-organizer hidden></p>
+          <div class="schedule-poll-results__metadata">
+            <span data-poll-duration hidden></span>
+            <span data-poll-options></span>
+            <span data-poll-people-count></span>
+          </div>
+          <p data-poll-comment hidden></p>
+        </div>
+        <div class="schedule-poll-results__actions"></div>
+      </header>
+      <main class="schedule-poll-results__content">
+        ${this.context?.canEdit
+? html`
+          <solid-panes-schedule-share
+            .pollUrl=${this.context.subject.uri}
+            .pollTitle=${this.context.kb.anyValue(this.context.subject, ns.cal('summary')) || ''}
+            .recipients=${this.context.kb.each(this.context.subject, ns.sched('invitee'))
+              .map(invitee => this.context?.kb.any(invitee as NamedNode, ns.foaf('mbox'))?.value || '')}
+            .ready=${true}>
+          </solid-panes-schedule-share>
+        `
+: ''}
+        <section class="schedule-poll-results__availability-header">
+          <div class="schedule-poll-results__availability-title">
+            <h2>Everyone's availability</h2>
+            <div class="schedule-poll-results__availability-actions"></div>
+          </div>
+          <p>Find your name and choose your availability for each option.</p>
+          <p class="schedule-poll-results__save-status">
+            <span aria-hidden="true"></span>
+            Changes save automatically
+          </p>
+        </section>
+        <div class="schedule-poll-results__response-matrix-wrap">
+          <div class="schedule-poll-results__matrix-container"></div>
+        </div>
+      </main>
     `
   }
 }

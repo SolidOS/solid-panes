@@ -36,6 +36,12 @@
     flex: 1 1 auto;
   }
 
+  .event-basics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+
   .summary > div,
   .location > div {
     flex-direction: column !important;
@@ -49,12 +55,50 @@
     padding: 0 !important;
   }
 
+  .summary input,
+  .location input,
+  .duration input {
+    margin: 0 !important;
+  }
+
+  .all-day {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+    border-radius: 5px;
+    transition: border-color 160ms ease;
+  }
+
+  .all-day:has(button:focus-visible) {
+    border-color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  .all-day > div {
+    min-width: 0;
+  }
+
+  .all-day .formFieldName {
+    display: block;
+    color: var(--solid-ui-color-gray-700, #364153);
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .all-day p {
+    margin: 4px 0 0;
+    color: var(--solid-ui-color-gray-400, #99a1af);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
   .all-day button {
     position: relative;
     display: block;
-    width: 80px;
-    height: 40px !important;
-    min-width: 80px;
+    width: 56px;
+    height: 28px !important;
+    min-width: 56px;
     padding: 0 !important;
     border: 0 !important;
     border-radius: 999px !important;
@@ -68,10 +112,10 @@
 
   .all-day button::before {
     position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 32px;
-    height: 32px;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     background: var(--solid-ui-color-white, #ffffff);
     box-shadow: 0 1px 3px rgb(15 23 42 / 20%);
@@ -84,7 +128,7 @@
   }
 
   .all-day button[aria-pressed='true']::before {
-    left: 44px;
+    left: 31px;
   }
 
   .all-day button:focus-visible {
@@ -95,6 +139,118 @@
   .all-day button:disabled {
     cursor: wait;
     opacity: 0.7;
+  }
+
+  .duration .formFieldValue {
+    position: relative;
+    width: min(100%, 240px);
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .duration,
+  .comment {
+    align-self: start !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  .duration > div {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 5px;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+  }
+
+  .duration .formFieldName {
+    width: auto !important;
+    padding: 0 !important;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .duration .formFieldName a {
+    color: inherit !important;
+  }
+
+  .duration input {
+    border-color: var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px 88px 10px 10px !important;
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .duration-unit {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    color: var(--solid-ui-color-gray-400, #99a1af);
+    font-size: var(--solid-ui-font-size-md, 1rem);
+    pointer-events: none;
+  }
+
+  .comment > div {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 5px;
+  }
+
+  .comment > div > div:first-child {
+    width: auto !important;
+    color: var(--solid-ui-color-gray-600, #4a5565);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .comment > div > div:first-child a {
+    color: inherit !important;
+  }
+
+  .comment > div > div:last-child,
+  .comment > div > div:last-child > div {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .comment textarea {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 96px;
+    margin: 0 !important;
+    box-sizing: border-box;
+    resize: vertical;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af) !important;
+    border-radius: 5px !important;
+    padding: 10px !important;
+    background: var(--solid-ui-color-white, #ffffff) !important;
+    color: var(--solid-ui-color-gray-700, #364153) !important;
+    font-size: inherit;
+  }
+
+  .comment textarea::placeholder {
+    color: var(--solid-ui-color-gray-400, #99a1af);
+    opacity: 1;
+  }
+
+  .comment button:disabled {
+    display: none;
+  }
+
+  .comment-count {
+    display: block;
+    margin: 8px 0 0;
+    color: var(--solid-ui-color-gray-400, #99a1af);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+    text-align: right;
   }
 
   .authors {
@@ -208,40 +364,28 @@
     grid-row: 1;
   }
 
+  .author-fields div:has(> [data-testid='deleteButtonWithCheck']) > div[style*='position: relative'] > div {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50%;
+    z-index: 10000;
+    max-width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
   .author-fields div:has(> img[src*='noun_19460_green']) {
     display: none !important;
   }
 
-  @media (max-width: 1024px) {
-    .comment > div {
-      display: flex !important;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .comment > div > div:first-child {
-      width: auto !important;
-      min-width: 72px;
-      flex: 0 1 96px;
-    }
-
-    .comment > div > div:last-child {
-      min-width: 0;
-      flex: 1 1 320px;
-      width: auto;
-      padding-right: 4px;
-      box-sizing: border-box;
-    }
-
-    .comment textarea {
-      width: 100% !important;
-      max-width: 100% !important;
-      margin: 3px 0 0 !important;
-    }
-  }
-
   @media (max-width: 768px) {
+    .event-basics {
+      grid-template-columns: 1fr;
+    }
+
+    .all-day {
+      padding: 10px 12px;
+    }
+
     .author-fields > div > div:first-child > div {
       grid-template-columns: 32px minmax(0, 1fr) 24px;
     }
@@ -260,6 +404,10 @@
 }
 
 :host([layout='mobile']) {
+  .event-basics {
+    grid-template-columns: 1fr;
+  }
+
   .author-fields > div > div:first-child > div {
     grid-template-columns: 32px minmax(0, 1fr) 24px;
   }
