@@ -36,7 +36,19 @@ describe('ScheduleDetails', () => {
         button.addEventListener('click', () => { button.newState = !button.state })
         container.appendChild(button)
       } else {
-        container.appendChild(dom.createElement('input'))
+        const control = form.value.endsWith('#eventComment')
+          ? dom.createElement('textarea')
+          : dom.createElement('input')
+        if (form.value.endsWith('#AllDayForm') || form.value.endsWith('#NotAllDayForm')) {
+          const label = dom.createElement('div')
+          label.className = 'formFieldName'
+          const value = dom.createElement('div')
+          value.className = 'formFieldValue'
+          value.appendChild(control)
+          container.append(label, value)
+        } else {
+          container.appendChild(control)
+        }
       }
       return container
     })
@@ -85,6 +97,28 @@ describe('ScheduleDetails', () => {
       expect(document).toBe(details.form?.document)
       expect(onError).toBe(details.form?.onError)
     }
+  })
+
+  it('adds the comment placeholder and character counter', async () => {
+    const { details } = await createDetails()
+    const comment = details.shadowRoot?.querySelector<HTMLTextAreaElement>('.comment textarea')
+    const count = details.shadowRoot?.querySelector('.comment-count')
+    if (!comment || !count) throw new Error('Comment field is missing')
+    expect(comment).toHaveAttribute(
+      'placeholder',
+      'Add an agenda, preparation notes, or anything participants should know.'
+    )
+    expect(comment).toHaveAttribute('maxlength', '1048')
+    expect(count).toHaveTextContent('0/1048')
+    comment.value = 'Notes'
+    comment.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(count).toHaveTextContent('5/1048')
+  })
+
+  it('labels the duration field with the active unit', async () => {
+    const { details } = await createDetails()
+    expect(details.shadowRoot?.querySelector('.duration .formFieldName')).toHaveTextContent('Duration in days')
+    expect(details.shadowRoot?.querySelector('.duration-unit')).toHaveTextContent('days')
   })
 
   it('does not toggle when the parent rejects the change', async () => {

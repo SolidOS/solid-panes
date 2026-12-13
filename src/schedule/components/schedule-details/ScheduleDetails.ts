@@ -68,8 +68,53 @@ export default class ScheduleDetails extends WebComponent {
         this.form.document,
         this.form.onError
       )
+      if (fragment === 'eventComment') this.decorateCommentField(container)
+      if (fragment === 'AllDayForm') this.decorateDurationField(container, 'days')
+      if (fragment === 'NotAllDayForm') this.decorateDurationField(container, 'minutes')
       return container
     })
+  }
+
+  private decorateDurationField (container: HTMLElement, unit: 'days' | 'minutes') {
+    const label = container.querySelector<HTMLElement>('.formFieldName')
+    const value = container.querySelector<HTMLElement>('.formFieldValue')
+    if (!label || !value) return
+    label.textContent = `Duration in ${unit}`
+    const unitLabel = this.ownerDocument.createElement('span')
+    unitLabel.className = 'duration-unit'
+    unitLabel.textContent = unit
+    value.appendChild(unitLabel)
+  }
+
+  private decorateCommentField (container: HTMLElement) {
+    const textarea = container.querySelector<HTMLTextAreaElement>('textarea')
+    if (!textarea) {
+      const observer = new MutationObserver(() => {
+        if (this.applyCommentField(container)) observer.disconnect()
+      })
+      observer.observe(container, { childList: true, subtree: true })
+      return
+    }
+    this.applyCommentField(container)
+  }
+
+  private applyCommentField (container: HTMLElement) {
+    const textarea = container.querySelector<HTMLTextAreaElement>('textarea')
+    if (!textarea || container.querySelector('.comment-count')) return Boolean(textarea)
+    const maxLength = 1048
+    textarea.placeholder = 'Add an agenda, preparation notes, or anything participants should know.'
+    textarea.maxLength = maxLength
+    const count = this.ownerDocument.createElement('span')
+    count.className = 'comment-count'
+    const updateCount = () => {
+      count.textContent = `${textarea.value.length}/${maxLength}`
+    }
+    textarea.addEventListener('input', updateCount)
+    updateCount()
+    const value = container.querySelector('.formFieldValue')
+    value?.parentElement?.insertBefore(count, value)
+    if (!value) container.appendChild(count)
+    return true
   }
 
   private labelAuthors = () => {
@@ -82,10 +127,12 @@ export default class ScheduleDetails extends WebComponent {
 
   private observeAuthors () {
     this.authorsObserver?.disconnect()
-    const authors = this.renderRoot.querySelector('.author-fields')
+    const authors = this.renderRoot.querySelector<HTMLElement>('.author-fields')
     if (!authors) return
     this.labelAuthors()
-    this.authorsObserver ??= new MutationObserver(this.labelAuthors)
+    this.authorsObserver ??= new MutationObserver(() => {
+      this.labelAuthors()
+    })
     this.authorsObserver.observe(authors, { childList: true, subtree: true })
   }
 
@@ -131,14 +178,23 @@ export default class ScheduleDetails extends WebComponent {
 
   render () {
     return html`
-      ${this.renderField('eventTitle', 'summary')}
-      ${this.renderField('eventLocation', 'location')}
+      <div class="event-basics">
+        ${this.renderField('eventTitle', 'summary')}
+        ${this.renderField('eventLocation', 'location')}
+      </div>
       <div class="all-day">
-        <span class="formFieldName">All Day</span>
+        <div>
+          <span class="formFieldName">All-day event</span>
+          <p>
+            ${this.allDay
+              ? 'Proposals use dates only. Switching to timed sets times to midnight.'
+              : 'Proposals include a date and time. Switching to all-day removes the times.'}
+          </p>
+        </div>
         <button
           class="schedule-pane__all-day-toggle"
           type="button"
-          aria-label="All Day"
+          aria-label="All-day event"
           aria-pressed=${this.allDay}
           ?disabled=${this.savingAllDay}
           @click=${this.changeAllDay}>

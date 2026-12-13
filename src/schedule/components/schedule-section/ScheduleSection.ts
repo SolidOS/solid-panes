@@ -5,6 +5,7 @@ import { WebComponent } from 'solid-ui'
 import 'solid-ui/components/button'
 import '~icons/lucide/calendar-days'
 import '~icons/lucide/plus'
+import '~icons/lucide/square-dashed-text'
 import '~icons/lucide/user-round-plus'
 
 import styles from './ScheduleSection.styles.css'
@@ -41,6 +42,9 @@ export default class ScheduleSection extends WebComponent {
   accessor addAriaLabel = ''
 
   private renderIcon () {
+    if (this.icon === 'square-dashed-text') {
+      return html`<icon-lucide-square-dashed-text aria-hidden="true"></icon-lucide-square-dashed-text>`
+    }
     return this.icon === 'user-round-plus'
       ? html`<icon-lucide-user-round-plus aria-hidden="true"></icon-lucide-user-round-plus>`
       : html`<icon-lucide-calendar-days aria-hidden="true"></icon-lucide-calendar-days>`

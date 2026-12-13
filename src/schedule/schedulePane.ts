@@ -6,7 +6,6 @@
 
 import 'solid-ui/components/button'
 import 'solid-ui/components/error-state'
-import '~icons/lucide/mail'
 import { authn } from 'solid-logic'
 import { icons, ns, login, log } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
@@ -18,6 +17,7 @@ import ScheduleInvitees, { type ScheduleInviteesForm } from './components/schedu
 import SchedulePollResults, { type SchedulePollResultsContext } from './components/schedule-poll-results'
 import ScheduleTimeProposals, { type ScheduleTimeProposalsForm } from './components/schedule-time-proposals'
 import ScheduleDetails from './components/schedule-details'
+import ScheduleShare from './components/schedule-share'
 import formText from './formsForSchedule.ttl'
 import './schedulePane.css'
 import '../styles/utilities.css'
@@ -110,7 +110,7 @@ function styleEventDetailsSection (details: ScheduleDetails): HTMLElement {
   const section = details.ownerDocument.createElement('solid-panes-schedule-section')
   section.setAttribute('title', 'Event details')
   section.setAttribute('description', 'Give participants the basic information about this event.')
-  section.setAttribute('icon', 'calendar-days')
+  section.setAttribute('icon', 'square-dashed-text')
   section.appendChild(details)
   return section
 }
@@ -662,7 +662,6 @@ export const schedulePane = {
         )
       }
 
-      let gotEmailButton = false
       const stepLabels = ['Event details', 'Time proposals', 'Invitees']
 
       const asBoolean = function (term, fallback) {
@@ -675,6 +674,8 @@ export const schedulePane = {
 
       const scheduleHeader = dom.createElement('solid-panes-schedule-header') as
         HTMLElement & { previewDisabled: boolean }
+      const share = new ScheduleShare()
+      share.pollUrl = subject.uri
       const sections: HTMLElement[] = []
       const detailsSection = new ScheduleDetails()
       detailsSection.form = {
@@ -725,7 +726,18 @@ export const schedulePane = {
         ).length > 0
       }
 
-      function saveAllDay (allDayValue: boolean): Promise<void> {
+      async function saveAllDay (allDayValue: boolean): Promise<void> {
+        const hasResponses = await new Promise<boolean>((resolve, reject) => {
+          fetcher.refresh(resultsDoc, (ok, message, response) => {
+            if (ok) resolve(hasAvailabilitySelections())
+            else if (response?.status === 404) resolve(false)
+            else reject(new Error(message || 'Could not check poll responses.'))
+          })
+        })
+        if (hasResponses) {
+          throw new Error('Change the all-day setting only before anyone has selected poll availability.')
+        }
+
         const deletes = kb.statementsMatching(subject, ns.sched('allDay'), undefined, detailsDoc)
         const inserts: Statement[] = [
           st(subject, ns.sched('allDay'), literal(String(allDayValue), ns.xsd('boolean')), detailsDoc)
@@ -773,15 +785,6 @@ export const schedulePane = {
         })
       }
 
-      detailsSection.addEventListener('solid-panes-schedule-before-all-day-change', event => {
-        if (hasAvailabilitySelections()) {
-          event.preventDefault()
-          complainIfBad(
-            false,
-            'Change the all-day setting only before anyone has selected poll availability.'
-          )
-        }
-      })
       detailsSection.addEventListener(
         'solid-panes-schedule-all-day-change',
         (event: Event) => {
@@ -795,6 +798,7 @@ export const schedulePane = {
           HTMLElement & { labels: string[] }
       navbarElement.labels = stepLabels
       const setActiveSection = (index: number) => {
+        share.hidden = index !== 0
         sections.forEach((section, sectionIndex) => {
           const scheduleSection = section as HTMLElement & {
             active: boolean
@@ -810,14 +814,11 @@ export const schedulePane = {
         (event: Event) => {
           const index = (event as CustomEvent<{ index: number }>).detail.index
           setActiveSection(index)
-          if (index === sections.length - 1 && !gotEmailButton) {
-            naviCenter.appendChild(emailButton)
-            gotEmailButton = true
-          }
         }
       )
       clearElement(naviMain)
       naviMain.appendChild(scheduleHeader)
+      naviMain.appendChild(share)
       naviMain.appendChild(navbarElement)
       sections.forEach(section => naviMain.appendChild(section))
       clearElement(naviLeft)
@@ -887,7 +888,12 @@ export const schedulePane = {
       }
 
       const updatePreviewButtonState = () => {
-        scheduleHeader.previewDisabled = validatePoll() !== null
+        const valid = validatePoll() === null
+        scheduleHeader.previewDisabled = !valid
+        share.ready = valid && Boolean(kb.any(subject, ns.sched('ready')))
+        share.pollTitle = kb.anyValue(subject, ns.cal('summary')) || ''
+        share.recipients = kb.each(subject, ns.sched('invitee'))
+          .map(invitee => kb.any(invitee as NamedNode, ns.foaf('mbox'))?.value || '')
       }
 
       const queuePreviewStateUpdate = () => queueMicrotask(updatePreviewButtonState)
@@ -908,9 +914,7 @@ export const schedulePane = {
           if (kb.any(subject, ns.sched('ready'))) {
             // already done
             getResults()
-            naviRight.appendChild(emailButton)
           } else {
-            naviRight.appendChild(emailButton)
             kb.updater.update([], insertables, function (
               uri,
               success,
@@ -923,45 +927,6 @@ export const schedulePane = {
               }
             })
           }
-        },
-        false
-      )
-
-      const emailButton = dom.createElement('solid-ui-button')
-      emailButton.setAttribute('variant', 'secondary')
-      emailButton.setAttribute('type', 'button')
-      emailButton.setAttribute('aria-label', 'Email invitations')
-      emailButton.setAttribute('title', 'Email invitations')
-      const emailIcon = emailButton.appendChild(
-        dom.createElement('icon-lucide-mail')
-      )
-      emailIcon.setAttribute('slot', 'icon')
-      emailIcon.setAttribute('aria-hidden', 'true')
-      emailButton.addEventListener(
-        'click',
-        function (_e) {
-          const title =
-            kb.anyValue(subject, ns.cal('summary')) ||
-            kb.anyValue(subject, ns.dc('title')) ||
-            ''
-          const mailto =
-            'mailto:' +
-            kb
-              .each(subject, ns.sched('invitee'))
-              .map(function (who) {
-                const mbox = kb.any(who as NamedNode, ns.foaf('mbox')) as NamedNode | null
-                return mbox ? mbox.uri.replace('mailto:', '') : ''
-              })
-              .join(',') +
-            '?subject=' +
-            encodeURIComponent(title + '-- When can we meet?') +
-            '&body=' +
-            encodeURIComponent(
-              title + '\n\nWhen can you?\n\nSee ' + subject + '\n'
-            )
-          // @@ assumed there is a data browser
-
-          window.location.href = mailto
         },
         false
       )
@@ -1035,19 +1000,18 @@ export const schedulePane = {
     const div = dom.createElement('div')
     div.classList.add('schedule-pane')
     applyEnvironmentAttributes(div)
-    const structure = div.appendChild(dom.createElement('table')) // @@ make responsive style
-    structure.classList.add('schedule-pane__table')
+    const structure = div.appendChild(dom.createElement('div'))
+    structure.classList.add('schedule-pane__layout')
 
-    const naviTop = structure.appendChild(dom.createElement('tr'))
-    const naviMain = naviTop.appendChild(dom.createElement('td'))
+    const naviTop = structure.appendChild(dom.createElement('div'))
+    const naviMain = naviTop.appendChild(dom.createElement('div'))
     naviMain.classList.add('schedule-pane__main-cell')
-    naviMain.setAttribute('colspan', '3')
 
-    const naviMenu = structure.appendChild(dom.createElement('tr'))
+    const naviMenu = structure.appendChild(dom.createElement('div'))
     naviMenu.classList.add('naviMenu', 'schedule-pane__nav')
-    const naviLeft = naviMenu.appendChild(dom.createElement('td'))
-    const naviCenter = naviMenu.appendChild(dom.createElement('td'))
-    const naviRight = naviMenu.appendChild(dom.createElement('td'))
+    const naviLeft = naviMenu.appendChild(dom.createElement('div'))
+    const naviCenter = naviMenu.appendChild(dom.createElement('div'))
+    const naviRight = naviMenu.appendChild(dom.createElement('div'))
 
     getDetails()
 

@@ -23,6 +23,13 @@ export function annotateScheduleForm (
     }
   })
 
+  container.querySelectorAll<HTMLInputElement>('input[type="date"], input[type="datetime-local"]')
+    .forEach(input => {
+      input.closest('.formFieldValue')?.parentElement?.classList.add(
+        'schedule-pane__time-proposal'
+      )
+    })
+
   if (!includePrimaryFields) return
 
   container.querySelectorAll('.formFieldName').forEach(labelElement => {
