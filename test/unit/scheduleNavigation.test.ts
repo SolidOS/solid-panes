@@ -201,7 +201,7 @@ describe('schedule setup navigation', () => {
     document.body.appendChild(pane)
     const proposals = () => pane.querySelector('solid-panes-schedule-time-proposals')?.shadowRoot
     await vi.waitFor(() => expect(proposals()?.querySelector('input')).toHaveAttribute('aria-label', 'AllDayForm2'))
-    expect(proposals()).toHaveTextContent('Each option is a date and lasts 1 day.')
+    expect(proposals()?.querySelector('.schedule-pane__time-proposals-label')).toHaveTextContent('Date')
     const timeProposals = proposals()?.querySelector('.schedule-pane__time-proposals-form')
     expect(timeProposals).toBeTruthy()
     expect(timeProposals?.querySelector('.schedule-pane__time-proposal')).toBeTruthy()
@@ -549,6 +549,29 @@ describe('schedule setup navigation', () => {
     expect(update).toHaveBeenCalledOnce()
   })
 
+  it('shows a published poll to a respondent without details write access', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const subject = sym('https://pod.example/poll/details.ttl#event')
+    const me = sym('https://pod.example/viewer/profile#me')
+    store.add(subject, ns.sched('ready'), literal('true'), subject.doc())
+    vi.spyOn(authn, 'checkUser').mockResolvedValue(me)
+    vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({ ...context, me }))
+    vi.spyOn(store.updater, 'editable').mockReturnValue(false)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, callback) => callback?.(true, ''))
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, callback) => callback?.('', true, ''))
+    const pane = schedulePane.render(subject, {
+      dom: document,
+      session: { store }
+    } as Parameters<typeof schedulePane.render>[1])
+    document.body.appendChild(pane)
+    await vi.waitFor(() => expect(pane.querySelector('solid-panes-schedule-poll-results')).not.toBeNull())
+    const poll = pane.querySelector('solid-panes-schedule-poll-results')
+    await vi.waitFor(() => expect(poll?.shadowRoot?.querySelector('[aria-label="Edit poll"]')).toBeNull())
+    expect(pane.querySelector('solid-panes-schedule-details')).toBeNull()
+  })
+
   it('replaces poll actions on context changes without duplicating refresh controls', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
@@ -702,5 +725,75 @@ describe('schedule setup navigation', () => {
     comboboxInput?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     await vi.waitFor(() => expect(comboboxInput).toHaveAttribute('aria-expanded', 'true'))
     expect(combobox.shadowRoot?.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
+  it('does not create an anonymous response or ask for a respondent name', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const ensureLoggedIn = vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({
+      ...context,
+      me: undefined
+    }))
+    const update = vi.spyOn(store.updater, 'update')
+    const onError = vi.fn()
+    const poll = new SchedulePollResults()
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation: sym('https://pod.example/poll/details.ttl#event'),
+      subject: sym('https://pod.example/poll/details.ttl#event'),
+      resultsDoc: sym('https://pod.example/poll/results.ttl'),
+      possibleAvailabilities: [ns.sched('Yes'), ns.sched('No')],
+      canEdit: false,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError
+    }
+
+    document.body.appendChild(poll)
+
+    await vi.waitFor(() => expect(ensureLoggedIn).toHaveBeenCalled())
+    expect(update).not.toHaveBeenCalled()
+    expect(poll.shadowRoot?.querySelector('.schedule-poll-results__response-matrix')).toBeNull()
+    expect(poll.shadowRoot?.querySelector('input')).toBeNull()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('uses the logged-in WebID as the response author', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const me = sym('https://pod.example/profile#me')
+    vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({
+      ...context,
+      me
+    }))
+    const inserted: ReturnType<typeof st>[] = []
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, inserts, onUpdated) => {
+      inserted.push(...inserts)
+      onUpdated?.('', true, '')
+    })
+    const poll = new SchedulePollResults()
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation: sym('https://pod.example/poll/details.ttl#event'),
+      subject: sym('https://pod.example/poll/details.ttl#event'),
+      resultsDoc: sym('https://pod.example/poll/results.ttl'),
+      possibleAvailabilities: [],
+      canEdit: false,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError: vi.fn()
+    }
+
+    document.body.appendChild(poll)
+
+    await vi.waitFor(() => expect(inserted.some(statement =>
+      statement.predicate.sameTerm(ns.dc('author')) &&
+      statement.object.sameTerm(me)
+    )).toBe(true))
+    expect(poll.shadowRoot?.querySelector('input')).toBeNull()
   })
 })
