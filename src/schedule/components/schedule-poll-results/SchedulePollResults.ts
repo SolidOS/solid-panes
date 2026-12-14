@@ -81,7 +81,7 @@ export default class SchedulePollResults extends WebComponent {
     }
   }
 
-  private displayMatrix (
+  private async displayMatrix (
     dataPointForNT: Record<string, NamedNode>,
     possibleTimes: Literal[],
     me: NamedNode
@@ -388,20 +388,19 @@ export default class SchedulePollResults extends WebComponent {
       matrixContainer.replaceChildren(responseMatrix)
       renderOptionCards(sortedTimes, formatTime)
     }
-    if (!insertables.length) {
-      renderResponseMatrix()
-      refreshButton.removeAttribute('disabled')
-      return
-    }
-    updater.update([], insertables, (uri, success, errorBody) => {
-      if (!success) {
-        refreshButton.removeAttribute('disabled')
-        context.onError(false, errorBody || 'Could not save poll responses.')
-        return
+    try {
+      if (insertables.length) {
+        await new Promise<void>((resolve, reject) => {
+          updater.update([], insertables, (_uri, success, errorBody) => {
+            if (success) resolve()
+            else reject(new Error(errorBody || 'Could not save poll responses.'))
+          })
+        })
       }
       renderResponseMatrix()
+    } finally {
       refreshButton.removeAttribute('disabled')
-    })
+    }
   }
 
   private renderPoll (): Promise<void> {
@@ -502,7 +501,7 @@ export default class SchedulePollResults extends WebComponent {
         }
       }))
       if (!this.isConnected || this.context !== context) return
-      this.displayMatrix(dataPointForNT, possibleTimes, me)
+      await this.displayMatrix(dataPointForNT, possibleTimes, me)
     } catch (error) {
       context.onError(false, error instanceof Error ? error.message : String(error))
     }
