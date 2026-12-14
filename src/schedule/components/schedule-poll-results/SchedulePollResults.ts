@@ -131,7 +131,7 @@ export default class SchedulePollResults extends WebComponent {
         ...kb.each(invitation, ns.sched('invitee'))
           .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
           .filter(invitee => !isMe(invitee)),
-        ...responseAuthors,
+        ...responseAuthors.filter(respondent => !isMe(respondent)),
         me
       ].map(respondent => [
         normalizeEmail(respondent) || respondent.toNT(),

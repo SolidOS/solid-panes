@@ -68,10 +68,23 @@ export default class ScheduleDetails extends WebComponent {
         this.form.document,
         this.form.onError
       )
+      this.labelFormControls(container)
       if (fragment === 'eventComment') this.decorateCommentField(container)
       if (fragment === 'AllDayForm') this.decorateDurationField(container, 'days')
       if (fragment === 'NotAllDayForm') this.decorateDurationField(container, 'minutes')
       return container
+    })
+  }
+
+  private labelFormControls (container: HTMLElement) {
+    const label = container.querySelector<HTMLElement>('.formFieldName')
+    if (!label) return
+    const labelId = `schedule-${container.className.split(/\s+/)[0]}-label`
+    label.id = label.id || labelId
+    container.querySelectorAll<HTMLElement>('input, select, textarea').forEach(control => {
+      if (!control.hasAttribute('aria-label') && !control.hasAttribute('aria-labelledby')) {
+        control.setAttribute('aria-labelledby', label.id)
+      }
     })
   }
 
