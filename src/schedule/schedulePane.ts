@@ -656,6 +656,8 @@ export const schedulePane = {
       }
       detailsSection.layout = layout
       detailsSection.allDay = readRdfBoolean(kb.any(subject, ns.sched('allDay')), true)
+      const isPublished = () => kb.holds(subject, ns.sched('ready'), undefined, detailsDoc)
+      detailsSection.allDayLocked = isPublished()
       const timeProposals = dom.createElement(
         'solid-panes-schedule-time-proposals'
       )
@@ -692,25 +694,21 @@ export const schedulePane = {
         styleTimeProposalFields(timeProposals, allDayValue)
       }
 
-      const hasAvailabilitySelections = function () {
-        return kb.statementsMatching(
-          undefined,
-          ns.sched('availabilty'),
-          undefined,
-          resultsDoc
-        ).length > 0
-      }
-
       async function saveAllDay (allDayValue: boolean): Promise<void> {
-        const hasResponses = await new Promise<boolean>((resolve, reject) => {
-          fetcher.refresh(resultsDoc, (ok, message, response) => {
-            if (ok) resolve(hasAvailabilitySelections())
-            else if (response?.status === 404) resolve(false)
-            else reject(new Error(message || 'Could not check poll responses.'))
+        const etag = await new Promise<string | null>((resolve, reject) => {
+          fetcher.refresh(detailsDoc, (ok, message, response) => {
+            if (ok) resolve(response?.headers.get('ETag') ?? null)
+            else reject(new Error(message || 'Could not check whether the poll is published.'))
           })
         })
-        if (hasResponses) {
-          throw new Error('Change the all-day setting only before anyone has selected poll availability.')
+        if (isPublished()) {
+          detailsSection.allDayLocked = true
+          detailsSection.allDay = readRdfBoolean(kb.any(subject, ns.sched('allDay')), true)
+          refreshConditionalForms()
+          throw new Error('The all-day setting cannot be changed after the poll is published.')
+        }
+        if (!etag?.startsWith('"')) {
+          throw new Error('Could not safely change the all-day setting: the server did not provide a strong ETag.')
         }
 
         const deletes = kb.statementsMatching(subject, ns.sched('allDay'), undefined, detailsDoc)
@@ -753,10 +751,16 @@ export const schedulePane = {
         })
 
         return new Promise((resolve, reject) => {
-          kb.updater.update(deletes, inserts, function (_uri, success, errorBody) {
+          kb.updater.update(deletes, inserts, function (_uri, success, errorBody, response) {
             if (success) resolve()
-            else reject(new Error(errorBody || 'Could not save the all-day setting and proposal dates.'))
-          })
+            else if (
+              (response instanceof Response && response.status === 412) ||
+              (response && 'response' in response &&
+                response.response instanceof Response && response.response.status === 412)
+            ) {
+              reject(new Error('The poll changed while saving. Reload before trying to change the all-day setting.'))
+            } else reject(new Error(errorBody || 'Could not save the all-day setting and proposal dates.'))
+          }, false, { headers: { 'If-Match': etag } })
         })
       }
 
@@ -855,7 +859,7 @@ export const schedulePane = {
           return 'Remove duplicate invitee emails before opening the poll.'
         }
         const formControls = [detailsSection, timeProposals, invitees].flatMap(component =>
-          Array.from(component.shadowRoot?.querySelectorAll('input, select, textarea, .schedule-pane__all-day-toggle') ?? [])
+          Array.from(component.shadowRoot?.querySelectorAll('input, select, textarea, .schedule-pane__all-day-toggle[aria-busy="true"]') ?? [])
         )
         if ([
           ...div.querySelectorAll('input, select, textarea'),
