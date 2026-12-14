@@ -40,7 +40,6 @@
 .schedule-poll-results__heading > p:not(.schedule-poll-results__eyebrow) {
   margin: 0;
   color: var(--solid-ui-color-gray-500, #667085);
-  font-size: var(--solid-ui-font-size-md, 1rem);
 }
 
 .schedule-poll-results__organizer {
@@ -58,29 +57,14 @@
   font-style: italic;
 }
 
-.schedule-poll-results__metadata {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.schedule-poll-results__duration {
+  width: fit-content;
   margin-top: 32px;
-}
-
-.schedule-poll-results__metadata span {
   padding: 12px 20px;
   border-radius: 999px;
   background: var(--solid-ui-color-violet-50, #f5f3ff);
   color: var(--solid-ui-color-primary, #7c4dff);
   font-size: var(--solid-ui-font-size-sm, 0.875rem);
-}
-
-.schedule-poll-results__metadata span:nth-child(2) {
-  background: #eaf8f1;
-  color: #16835d;
-}
-
-.schedule-poll-results__metadata span:nth-child(3) {
-  background: var(--solid-ui-color-gray-100, #f1f3f5);
-  color: var(--solid-ui-color-gray-500, #667085);
 }
 
 .schedule-poll-results__actions {
@@ -246,7 +230,7 @@
 .schedule-poll-results__matrix-date {
   margin: 4px 0 0;
   color: var(--solid-ui-color-gray-800, #101828);
-  font-size: var(--solid-ui-font-size-md, 1rem);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
   font-weight: 500;
 }
 
@@ -290,36 +274,336 @@
   font-size: var(--solid-ui-font-size-sm, 0.875rem);
 }
 
+.schedule-poll-results__option-cards-container {
+  display: none;
+}
+
+.schedule-poll-results__option-cards,
+.schedule-poll-results__option-card-responses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-poll-results__option-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.schedule-poll-results__option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+  border-radius: 12px;
+  background: var(--solid-ui-color-white, #ffffff);
+}
+
+.schedule-poll-results__option-card h3 {
+  margin: 0;
+  font-size: var(--solid-ui-font-size-md, 1rem);
+  color: var(--solid-ui-color-gray-500, #667085);
+}
+
+.schedule-poll-results__option-card-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--solid-ui-color-gray-200, #cbd5e1);
+}
+
+.schedule-poll-results__option-card-mine .schedule-poll-results__availability-select {
+  min-width: 0;
+}
+
+.schedule-poll-results__option-card-responses {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.schedule-poll-results__option-card-responses li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.schedule-poll-results__availability-chip {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--solid-ui-color-gray-100, #f1f3f5);
+  color: var(--solid-ui-color-gray-600, #475467);
+  font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  font-weight: 600;
+}
+
+.schedule-poll-results__availability-chip[data-availability='yes'] {
+  background: #eaf8f1;
+  color: #16835d;
+}
+
+.schedule-poll-results__availability-chip[data-availability='maybe'] {
+  background: #fef6e7;
+  color: #a35c00;
+}
+
+.schedule-poll-results__availability-chip[data-availability='no'] {
+  background: var(--solid-ui-color-pink-100, #fde8ec);
+  color: var(--solid-ui-color-red-700, #b00020);
+}
+
 @media (max-width: 768px) {
   .schedule-poll-results__header {
-    flex-direction: column;
-    padding: 24px 24px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    padding: 16px 16px 0;
+    margin-bottom: 8px;
   }
 
   .schedule-poll-results__heading h1 {
-    margin: 24px 0 20px;
-    font-size: var(--solid-ui-font-size-2xl, 1.5rem);
+    margin: 16px 0 8px;
+    font-size: var(--solid-ui-font-size-xl, 1.25rem);
+  }
+
+  .schedule-poll-results__eyebrow {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__heading > p:not(.schedule-poll-results__eyebrow),
+  .schedule-poll-results__heading address {
+    margin-bottom: 8px;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-poll-results__heading > p.schedule-poll-results__organizer {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__content h2 {
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .schedule-poll-results__availability-header > p:not(.schedule-poll-results__save-status) {
+    display: none;
+  }
+
+  .schedule-poll-results__content > solid-panes-schedule-share {
+    margin-bottom: 8px;
+  }
+
+  .schedule-poll-results__duration {
+    margin-top: 8px;
+    padding: 8px 16px;
+  }
+
+  .schedule-poll-results__option-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .schedule-poll-results__option-card h3 {
+    min-width: 0;
+  }
+
+  .schedule-poll-results__save-status span {
+    width: 8px;
+    height: 8px;
   }
 
   .schedule-poll-results__actions {
-    align-self: flex-end;
+    grid-column: 2;
+    grid-row: 1;
+    gap: 0;
+  }
+
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button {
+    width: 48px;
+    min-width: 48px;
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button > icon-lucide-square-pen,
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button > icon-lucide-plus {
+    width: 26px;
+    height: 26px;
   }
 
   .schedule-poll-results__content {
-    padding: 24px;
+    padding: 0;
   }
 
   .schedule-poll-results__availability-header {
     grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 5px;
+  }
+
+  .schedule-poll-results__availability-title {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .schedule-poll-results__availability-header .schedule-poll-results__save-status {
     grid-column: 1;
     grid-row: auto;
-    margin-top: 8px;
+    justify-content: flex-start;
+    margin-top: 4px;
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
   }
 
-  .schedule-poll-results__response-matrix td {
-    padding: 12px 16px;
+  .schedule-poll-results__person-name {
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-poll-results__availability-chip {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__response-matrix-wrap {
+    display: none;
+  }
+
+  .schedule-poll-results__option-cards-container {
+    width: 100%;
+    display: block;
+    margin-inline: auto;
+  }
+
+  .schedule-poll-results__option-cards {
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+:host([layout='mobile']) {
+  .schedule-poll-results__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    padding: 16px 16px 0;
+    margin-bottom: 8px;
+  }
+
+  .schedule-poll-results__heading h1 {
+    margin: 16px 0 8px;
+    font-size: var(--solid-ui-font-size-xl, 1.25rem);
+  }
+
+  .schedule-poll-results__eyebrow {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__heading > p:not(.schedule-poll-results__eyebrow),
+  .schedule-poll-results__heading address {
+    margin-bottom: 8px;
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-poll-results__heading > p.schedule-poll-results__organizer {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__content h2 {
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .schedule-poll-results__availability-header > p:not(.schedule-poll-results__save-status) {
+    display: none;
+  }
+
+  .schedule-poll-results__content > solid-panes-schedule-share {
+    margin-bottom: 8px;
+  }
+
+  .schedule-poll-results__duration {
+    margin-top: 8px;
+    padding: 8px 16px;
+  }
+
+  .schedule-poll-results__option-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .schedule-poll-results__option-card h3 {
+    min-width: 0;
+  }
+
+  .schedule-poll-results__save-status span {
+    width: 8px;
+    height: 8px;
+  }
+
+  .schedule-poll-results__actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 0;
+  }
+
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button {
+    width: 48px;
+    min-width: 48px;
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button > icon-lucide-square-pen,
+  .schedule-poll-results__actions solid-ui-button.schedule-action-button > icon-lucide-plus {
+    width: 26px;
+    height: 26px;
+  }
+
+  .schedule-poll-results__content {
+    padding: 0;
+  }
+
+  .schedule-poll-results__availability-header {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 5px;
+  }
+
+  .schedule-poll-results__availability-title {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .schedule-poll-results__availability-header .schedule-poll-results__save-status {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: 4px;
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__person-name {
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .schedule-poll-results__availability-chip {
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  .schedule-poll-results__response-matrix-wrap {
+    display: none;
+  }
+
+  .schedule-poll-results__option-cards-container {
+    width: 100%;
+    display: block;
+    margin-inline: auto;
+  }
+
+  .schedule-poll-results__option-cards {
+    width: 100%;
+    margin-inline: auto;
   }
 }

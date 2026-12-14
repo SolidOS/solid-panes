@@ -41,7 +41,7 @@ export type SchedulePollResultsContext = {
   resultsDoc: NamedNode
   possibleAvailabilities: NamedNode[]
   canEdit: boolean
-  newInstanceButton: () => HTMLElement
+  newInstanceButton: (layout?: 'desktop' | 'mobile') => HTMLElement
   onEdit: () => void
   onError: (ok: boolean, message: string) => void
 }
@@ -52,6 +52,9 @@ export default class SchedulePollResults extends WebComponent {
 
   @property({ attribute: false })
   accessor context: SchedulePollResultsContext | undefined
+
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
 
   private get headerContent () {
     return this.renderRoot.querySelector<HTMLElement>('.schedule-poll-results__heading')
@@ -163,8 +166,129 @@ export default class SchedulePollResults extends WebComponent {
       insertables.push(st(dataPoint, ns.cal('dtstart'), possibleTime, resultsDoc))
       dataPointForNT[possibleTime.toNT()] = dataPoint
     })
+    const availabilitySelects = new Map<string, ScheduleCombobox[]>()
+    const createAvailabilitySelect = (time: NamedNode | Literal, label: string) => {
+      const cellSubject = dataPointForNT[time.toNT()]
+      const combobox = dom.createElement('solid-ui-combobox') as ScheduleCombobox
+      combobox.className = 'schedule-poll-results__availability-select'
+      combobox.setAttribute('select-only', '')
+      combobox.setAttribute('aria-label', label)
+      combobox.setAttribute('placeholder', 'Select your availability')
+      context.possibleAvailabilities.forEach(availability => {
+        const option = dom.createElement('solid-ui-combobox-option')
+        option.setAttribute('value', availability.uri)
+        option.textContent = utils.label(availability)
+        combobox.appendChild(option)
+      })
+      combobox.placeholder = 'Select your availability'
+      const currentAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+      if (currentAvailability?.termType === 'NamedNode') combobox.value = currentAvailability.value
+      const group = availabilitySelects.get(time.toNT()) ?? []
+      group.push(combobox)
+      availabilitySelects.set(time.toNT(), group)
+      combobox.addEventListener('change', event => {
+        const selectedValue = (event as CustomEvent<{ option: { value: string } }>).detail.option.value
+        const deletes = kb.each(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+          .map(value => st(cellSubject, ns.sched('availabilty'), value, resultsDoc))
+        group.forEach(select => {
+          select.value = selectedValue
+          select.disabled = true
+        })
+        updater.update(deletes, [st(cellSubject, ns.sched('availabilty'), sym(selectedValue), resultsDoc)], (_uri, success, errorBody) => {
+          const savedAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+          group.forEach(select => {
+            select.disabled = false
+            if (!success) select.value = savedAvailability?.termType === 'NamedNode' ? savedAvailability.value : ''
+          })
+          if (!success) context.onError(false, errorBody || 'Could not save availability.')
+        })
+      })
+      return combobox
+    }
+    const createPerson = (respondent: NamedNode) => {
+      const person = dom.createElement('span')
+      person.className = 'schedule-poll-results__person'
+      const details = dom.createElement('span')
+      details.className = 'schedule-poll-results__person-details'
+      const name = dom.createElement('span')
+      name.className = 'schedule-poll-results__person-name'
+      const avatar = dom.createElement('span')
+      avatar.className = 'schedule-poll-results__person-avatar'
+      avatar.setAttribute('aria-hidden', 'true')
+      person.append(avatar, details)
+      details.appendChild(name)
+      const emailElement = dom.createElement('span')
+      emailElement.className = 'schedule-poll-results__person-email'
+      details.appendChild(emailElement)
+      const updatePerson = () => {
+        const personName = kb.any(respondent, ns.foaf('name'))?.value || ''
+        const email = kb.any(respondent, ns.foaf('mbox'))
+        const emailValue = email?.value.replace(/^mailto:/, '') || ''
+        const displayName = personName || emailValue || 'Participant'
+        name.textContent = displayName
+        avatar.textContent = displayName.trim().charAt(0).toUpperCase()
+        emailElement.textContent = emailValue
+        emailElement.hidden = !(personName && emailValue)
+      }
+      updatePerson()
+      fetcher.nowOrWhenFetched(respondent.doc().uri, undefined, ok => {
+        if (ok && this.isConnected && this.context === context) updatePerson()
+      })
+      return person
+    }
+    const availabilityFor = (respondent: NamedNode, time: Literal) => {
+      const response = kb.each(invitation, ns.sched('response'))
+        .find(candidate => kb.holds(candidate, ns.dc('author'), respondent))
+      if (!response) return null
+      const cell = kb.each(response as NamedNode, ns.sched('cell'))
+        .find(candidate => kb.any(candidate as NamedNode, ns.cal('dtstart'))?.sameTerm(time))
+      const value = cell ? kb.any(cell as NamedNode, ns.sched('availabilty')) : null
+      return value?.termType === 'NamedNode' ? value as NamedNode : null
+    }
+    const renderOptionCards = (sortedTimes: Literal[], formatTime: (time: Literal) => string) => {
+      const list = dom.createElement('ol')
+      list.className = 'schedule-poll-results__option-cards'
+      list.setAttribute('aria-label', 'Availability by option')
+      const others = respondents.filter(respondent => !respondent.sameTerm(me))
+      sortedTimes.forEach((time, index) => {
+        const card = dom.createElement('li')
+        card.className = 'schedule-poll-results__option-card'
+        const heading = dom.createElement('h3')
+        const optionLabel = dom.createElement('span')
+        optionLabel.className = 'schedule-poll-results__matrix-option-label'
+        optionLabel.textContent = `Option ${index + 1}`
+        const date = dom.createElement('span')
+        date.className = 'schedule-poll-results__matrix-date'
+        date.textContent = formatTime(time)
+        heading.append(optionLabel, date)
+        const yourAvailability = dom.createElement('div')
+        yourAvailability.className = 'schedule-poll-results__option-card-mine'
+        yourAvailability.append(
+          createPerson(me),
+          createAvailabilitySelect(time, `Your availability for option ${index + 1}, ${date.textContent}`)
+        )
+        const responsesList = dom.createElement('ul')
+        responsesList.className = 'schedule-poll-results__option-card-responses'
+        responsesList.setAttribute('aria-label', `Responses for option ${index + 1}`)
+        others.forEach(respondent => {
+          const item = dom.createElement('li')
+          const value = availabilityFor(respondent, time)
+          const chip = dom.createElement('span')
+          chip.className = 'schedule-poll-results__availability-chip'
+          chip.dataset.availability = value ? (value.uri.split(/[#/]/).pop() || '').toLowerCase() : 'none'
+          chip.textContent = value ? utils.label(value) : 'No response'
+          item.append(createPerson(respondent), chip)
+          responsesList.appendChild(item)
+        })
+        card.append(heading, yourAvailability)
+        if (others.length) card.appendChild(responsesList)
+        list.appendChild(card)
+      })
+      this.renderRoot.querySelector('.schedule-poll-results__option-cards-container')?.replaceChildren(list)
+    }
     const renderResponseMatrix = () => {
       if (!this.isConnected || this.context !== context) return
+      availabilitySelects.clear()
       const query = new Query('Responses', 0)
       const variables = {
         time: variable('time'),
@@ -194,36 +318,7 @@ export default class SchedulePollResults extends WebComponent {
         }
         if (y.sameTerm(me)) {
           if (!x) return ''
-          const cellSubject = dataPointForNT[x.toNT()]
-          const combobox = dom.createElement('solid-ui-combobox') as ScheduleCombobox
-          combobox.className = 'schedule-poll-results__availability-select'
-          combobox.setAttribute('select-only', '')
-          combobox.setAttribute('aria-label', 'Select your availability')
-          combobox.setAttribute('placeholder', 'Select your availability')
-          context.possibleAvailabilities.forEach(availability => {
-            const option = dom.createElement('solid-ui-combobox-option')
-            option.setAttribute('value', availability.uri)
-            option.textContent = utils.label(availability)
-            combobox.appendChild(option)
-          })
-          combobox.placeholder = 'Select your availability'
-          const currentAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
-          if (currentAvailability?.termType === 'NamedNode') combobox.value = currentAvailability.value
-          combobox.addEventListener('change', event => {
-            const selectedValue = (event as CustomEvent<{ option: { value: string } }>).detail.option.value
-            const deletes = kb.each(cellSubject, ns.sched('availabilty'), null, resultsDoc)
-              .map(value => st(cellSubject, ns.sched('availabilty'), value, resultsDoc))
-            combobox.disabled = true
-            updater.update(deletes, [st(cellSubject, ns.sched('availabilty'), sym(selectedValue), resultsDoc)], (_uri, success, errorBody) => {
-              combobox.disabled = false
-              if (!success) {
-                const savedAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
-                combobox.value = savedAvailability?.termType === 'NamedNode' ? savedAvailability.value : ''
-                context.onError(false, errorBody || 'Could not save availability.')
-              }
-            })
-          })
-          cell.appendChild(combobox)
+          cell.appendChild(createAvailabilitySelect(x as Literal, 'Select your availability'))
         } else if (value !== null) {
           cell.textContent = utils.label(value)
         } else {
@@ -280,44 +375,15 @@ export default class SchedulePollResults extends WebComponent {
         if (!respondent || !previousCell) return
         const respondentCell = dom.createElement('td')
         previousCell.replaceWith(respondentCell)
-        const person = dom.createElement('span')
-        person.className = 'schedule-poll-results__person'
-        const details = dom.createElement('span')
-        details.className = 'schedule-poll-results__person-details'
-        const name = dom.createElement('span')
-        name.className = 'schedule-poll-results__person-name'
-        const avatar = dom.createElement('span')
-        avatar.className = 'schedule-poll-results__person-avatar'
-        avatar.setAttribute('aria-hidden', 'true')
-        person.append(avatar, details)
-        details.appendChild(name)
-        const emailElement = dom.createElement('span')
-        emailElement.className = 'schedule-poll-results__person-email'
-        details.appendChild(emailElement)
-        const updatePerson = () => {
-          const personName = kb.any(respondent, ns.foaf('name'))?.value || ''
-          const email = kb.any(respondent, ns.foaf('mbox'))
-          const emailValue = email?.value.replace(/^mailto:/, '') || ''
-          const displayName = personName || emailValue || 'Participant'
-          name.textContent = displayName
-          avatar.textContent = displayName.trim().charAt(0).toUpperCase()
-          emailElement.textContent = emailValue
-          emailElement.hidden = !(personName && emailValue)
-        }
-        updatePerson()
-        fetcher.nowOrWhenFetched(respondent.doc().uri, undefined, ok => {
-          if (ok && this.isConnected && this.context === context) updatePerson()
-        })
-        respondentCell.appendChild(person)
+        respondentCell.appendChild(createPerson(respondent))
       })
-      const peopleCount = this.renderRoot.querySelector<HTMLElement>('[data-poll-people-count]')
-      if (peopleCount) peopleCount.textContent = `${options.set_y.length} ${options.set_y.length === 1 ? 'person' : 'people'}`
       const matrixContainer = this.matrixContainer
       if (!matrixContainer) {
         context.onError(false, 'Poll results could not find the availability table.')
         return
       }
       matrixContainer.replaceChildren(responseMatrix)
+      renderOptionCards(sortedTimes, formatTime)
     }
     if (!insertables.length) {
       renderResponseMatrix()
@@ -359,8 +425,6 @@ export default class SchedulePollResults extends WebComponent {
     const allDay = allDayValue !== 'false' && allDayValue !== '0'
     const duration = kb.any(subject, ns.sched(allDay ? 'durationInDays' : 'durationInMinutes'))
     const durationUnit = allDay ? 'day' : 'minute'
-    const optionCount = kb.each(subject, ns.sched('option')).length
-    const peopleCount = kb.each(invitation, ns.sched('response')).length
     if (heading) {
       const titleElement = heading.querySelector<HTMLElement>('[data-poll-title]')
       if (titleElement) {
@@ -393,10 +457,6 @@ export default class SchedulePollResults extends WebComponent {
           : ''
         durationBadge.hidden = !duration
       }
-      const optionsBadge = heading.querySelector<HTMLElement>('[data-poll-options]')
-      if (optionsBadge) optionsBadge.textContent = `${optionCount} option${optionCount === 1 ? '' : 's'}`
-      const peopleBadge = heading.querySelector<HTMLElement>('[data-poll-people-count]')
-      if (peopleBadge) peopleBadge.textContent = `${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`
       const commentElement = heading.querySelector<HTMLElement>('[data-poll-comment]')
       if (commentElement) {
         commentElement.textContent = comment?.value || ''
@@ -427,30 +487,36 @@ export default class SchedulePollResults extends WebComponent {
     }
   }
 
-  updated (changed: PropertyValues<this>) {
-    if (!changed.has('context')) return
+  private renderActions () {
     const actions = this.renderRoot.querySelector('.schedule-poll-results__actions')
     actions?.replaceChildren()
+    if (!actions || !this.context) return
+    const mobile = this.layout === 'mobile'
+    if (this.context.canEdit) {
+      const editButton = this.ownerDocument.createElement('solid-ui-button')
+      editButton.classList.add('schedule-action-button')
+      editButton.setAttribute('variant', mobile ? 'ghost' : 'secondary')
+      editButton.setAttribute('type', 'button')
+      editButton.setAttribute('aria-label', 'Edit poll')
+      editButton.setAttribute('title', 'Edit poll')
+      const editIcon = this.ownerDocument.createElement('icon-lucide-square-pen')
+      editIcon.setAttribute('slot', mobile ? 'icon' : 'left-icon')
+      editIcon.setAttribute('aria-hidden', 'true')
+      editButton.appendChild(editIcon)
+      if (!mobile) editButton.append('Edit')
+      editButton.addEventListener('click', this.context.onEdit)
+      actions.appendChild(editButton)
+    }
+    actions.appendChild(this.context.newInstanceButton(this.layout))
+  }
+
+  updated (changed: PropertyValues<this>) {
+    if (!changed.has('context') && !changed.has('layout')) return
+    this.renderActions()
+    if (!changed.has('context')) return
     if (!this.context) {
       this.clearContent()
       return
-    }
-    if (actions) {
-      if (this.context.canEdit) {
-        const editButton = this.ownerDocument.createElement('solid-ui-button')
-        editButton.setAttribute('variant', 'secondary')
-        editButton.setAttribute('type', 'button')
-        editButton.setAttribute('aria-label', 'Edit poll')
-        editButton.setAttribute('title', 'Edit poll')
-        const editIcon = this.ownerDocument.createElement('icon-lucide-square-pen')
-        editIcon.setAttribute('slot', 'left-icon')
-        editIcon.setAttribute('aria-hidden', 'true')
-        editButton.appendChild(editIcon)
-        editButton.append('Edit')
-        editButton.addEventListener('click', this.context.onEdit)
-        actions.appendChild(editButton)
-      }
-      actions.appendChild(this.context.newInstanceButton())
     }
     this.renderPoll()
   }
@@ -463,11 +529,7 @@ export default class SchedulePollResults extends WebComponent {
           <h1 data-poll-title hidden></h1>
           <address data-poll-location hidden></address>
           <p class="schedule-poll-results__organizer" data-poll-organizer hidden></p>
-          <div class="schedule-poll-results__metadata">
-            <span data-poll-duration hidden></span>
-            <span data-poll-options></span>
-            <span data-poll-people-count></span>
-          </div>
+          <div class="schedule-poll-results__duration" data-poll-duration hidden></div>
           <p data-poll-comment hidden></p>
         </div>
         <div class="schedule-poll-results__actions"></div>
@@ -478,6 +540,7 @@ export default class SchedulePollResults extends WebComponent {
           <solid-panes-schedule-share
             .pollUrl=${this.context.subject.uri}
             .pollTitle=${this.context.kb.anyValue(this.context.subject, ns.cal('summary')) || ''}
+            .layout=${this.layout}
             .recipients=${this.context.kb.each(this.context.subject, ns.sched('invitee'))
               .map(invitee => this.context?.kb.any(invitee as NamedNode, ns.foaf('mbox'))?.value || '')}
             .ready=${true}>
@@ -498,6 +561,7 @@ export default class SchedulePollResults extends WebComponent {
         <div class="schedule-poll-results__response-matrix-wrap">
           <div class="schedule-poll-results__matrix-container"></div>
         </div>
+        <div class="schedule-poll-results__option-cards-container"></div>
       </main>
     `
   }
