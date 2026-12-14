@@ -4,6 +4,28 @@
   min-height: 13rem;
 }
 
+.schedule-pane__creation-success {
+  margin: 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--solid-ui-color-lavender-400, #cbb9ff);
+  border-radius: 5px;
+  background-color: var(--solid-ui-color-violet-50, #f5f3ff);
+  color: var(--solid-ui-color-gray-700, #364153);
+  font-size: var(--solid-ui-font-size-md, 1rem);
+}
+
+.schedule-pane__creation-success p {
+  margin: 0;
+}
+
+.schedule-pane__creation-success p + p {
+  margin-top: 8px;
+}
+
+.schedule-pane__creation-success-link {
+  font-weight: 600;
+}
+
 .schedule-pane__main-cell > solid-panes-schedule-share {
   margin: 16px 24px;
 }
