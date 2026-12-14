@@ -62,18 +62,84 @@
 
   @media (max-width: 768px) {
     header {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      align-items: start;
+      gap: 8px;
+      margin-bottom: 5px;
       padding: 16px;
+    }
+
+    header > div {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    header > .schedule-section__add-button {
+      grid-column: 2;
+      grid-row: 1;
+      width: 48px;
+      min-width: 48px;
+      min-height: 48px;
+    }
+
+    .schedule-section__add-button > icon-lucide-plus {
+      color: var(--solid-ui-color-primary, #7c4dff);
     }
 
     section > div:last-child {
-      padding: 16px;
+      padding: 0;
     }
 
     h3 {
-      font-size: var(--solid-ui-font-size-lg, 1.125rem);
+      font-size: var(--solid-ui-font-size-md, 1rem);
     }
+
+    p {
+      grid-column: 1 / -1;
+      font-size: var(--solid-ui-font-size-xs, 0.75rem);
+    }
+  }
+
+}
+
+:host([layout='mobile']) {
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px;
+    align-items: start;
+    gap: 8px;
+    margin-bottom: 5px;
+    padding: 16px;
+  }
+
+  header > div {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  header > .schedule-section__add-button {
+    grid-column: 2;
+    grid-row: 1;
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .schedule-section__add-button > icon-lucide-plus {
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  section > div:last-child {
+    padding: 0;
+  }
+
+  h3 {
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  p {
+    grid-column: 1 / -1;
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
   }
 }

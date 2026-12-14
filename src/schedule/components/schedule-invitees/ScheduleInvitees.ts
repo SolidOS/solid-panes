@@ -21,6 +21,9 @@ export default class ScheduleInvitees extends WebComponent {
   @property({ attribute: false })
   accessor form: ScheduleInviteesForm | undefined
 
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
+
   private formObserver?: MutationObserver
 
   connectedCallback () {
@@ -46,7 +49,8 @@ export default class ScheduleInvitees extends WebComponent {
     this.formObserver = new MutationObserver(() => {
       annotateScheduleForm(container)
       container.querySelectorAll<HTMLInputElement>('input').forEach(input => {
-        input.setAttribute('aria-label', 'Email')
+        input.setAttribute('aria-label', 'Invitee email')
+        input.placeholder = 'Invitee email'
       })
     })
     this.formObserver.observe(container, { childList: true, subtree: true })
@@ -56,7 +60,7 @@ export default class ScheduleInvitees extends WebComponent {
     return guard([this.form], () => {
       if (!this.form) return nothing
       const container = this.ownerDocument.createElement('div')
-      const form = widgets.appendForm(
+      widgets.appendForm(
         this.ownerDocument,
         container,
         {},
@@ -65,13 +69,10 @@ export default class ScheduleInvitees extends WebComponent {
         this.form.document,
         this.form.onError
       )
-      const label = this.ownerDocument.createElement('div')
-      label.className = 'schedule-pane__invitees-label'
-      label.textContent = 'Email'
-      form.insertBefore(label, form.firstChild)
       annotateScheduleForm(container)
       container.querySelectorAll<HTMLInputElement>('input').forEach(input => {
-        input.setAttribute('aria-label', 'Email')
+        input.setAttribute('aria-label', 'Invitee email')
+        input.placeholder = 'Invitee email'
       })
       this.observeForm(container)
       const generatedAdd = container.querySelector(

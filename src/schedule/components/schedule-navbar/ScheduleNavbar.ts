@@ -2,6 +2,9 @@ import { html } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 import { WebComponent } from 'solid-ui'
 
+import '~icons/lucide/calendar-days'
+import '~icons/lucide/square-dashed-text'
+import '~icons/lucide/user-round-plus'
 import styles from './ScheduleNavbar.styles.css'
 
 @customElement('solid-panes-schedule-navbar')
@@ -13,6 +16,9 @@ export default class ScheduleNavbar extends WebComponent {
 
   @property({ type: Number, attribute: 'active-index' })
   accessor activeIndex = 0
+
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
 
   private selectSlide (index: number) {
     this.activeIndex = index
@@ -39,6 +45,12 @@ export default class ScheduleNavbar extends WebComponent {
     nextTab?.focus()
   }
 
+  private renderIcon (index: number) {
+    if (index === 1) return html`<icon-lucide-calendar-days aria-hidden="true"></icon-lucide-calendar-days>`
+    if (index === 2) return html`<icon-lucide-user-round-plus aria-hidden="true"></icon-lucide-user-round-plus>`
+    return html`<icon-lucide-square-dashed-text aria-hidden="true"></icon-lucide-square-dashed-text>`
+  }
+
   render () {
     return html`
       <nav role="tablist" aria-label="Schedule sections">
@@ -50,9 +62,11 @@ export default class ScheduleNavbar extends WebComponent {
             data-index=${index}
             aria-selected=${index === this.activeIndex}
             tabindex=${index === this.activeIndex ? '0' : '-1'}
+            aria-label=${label}
             @click=${() => this.selectSlide(index)}
             @keydown=${(event: KeyboardEvent) => this.handleTabKeydown(event, index)}>
-            ${label}
+            ${this.renderIcon(index)}
+            <span class="schedule-navbar__label">${label}</span>
           </button>
         `)}
       </nav>

@@ -316,23 +316,6 @@
     counter-increment: schedule-author;
   }
 
-  .schedule-pane__author-labels {
-    display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 42px;
-    gap: 12px;
-    padding: 8px 16px 0;
-    color: var(--solid-ui-color-gray-600, #4a5565);
-    font-size: var(--solid-ui-font-size-sm, 0.875rem);
-  }
-
-  .schedule-pane__author-labels span:first-child {
-    grid-column: 2;
-  }
-
-  .schedule-pane__author-labels span:last-child {
-    grid-column: 3;
-  }
-
   .author-fields > div > div:first-child > div::before {
     content: counter(schedule-author);
     display: grid;
@@ -340,9 +323,10 @@
     width: 32px;
     height: 32px;
     margin-bottom: 4px;
-    border-radius: 50%;
-    background: var(--solid-ui-color-gray-100, #f3f4f6);
+    border-radius: 5px;
+    background: var(--solid-ui-color-lavender-100, #ede9fe);
     color: var(--solid-ui-color-primary, #7c4dff);
+    font-size: var(--solid-ui-font-size-md, 1rem);
   }
 
   .author-fields div:has(> .formFieldName) {
@@ -377,21 +361,23 @@
   .author-fields [data-testid='deleteButtonWithCheck'] {
     grid-column: 4;
     grid-row: 1;
-    box-sizing: content-box !important;
-    width: 18px !important;
-    height: 18px !important;
+    display: flex !important;
+    box-sizing: border-box !important;
+    width: 42px !important;
+    height: 42px !important;
     align-self: center;
     justify-self: center;
     margin: 0 !important;
-    padding: 12px !important;
+    padding: 0 !important;
     background: transparent !important;
     border-radius: 5px;
     cursor: pointer;
   }
 
-  .author-fields [data-testid='deleteButtonWithCheck']:hover,
-  .author-fields [data-testid='deleteButtonWithCheck']:focus-visible {
-    background: var(--solid-ui-color-primary-hover, #e6dcff) !important;
+  .author-fields [data-testid='deleteButtonWithCheck'] > icon-lucide-trash-2 {
+    width: 16px;
+    height: 16px;
+    margin: 0;
   }
 
   .author-fields div[style*='position: relative'] {
@@ -413,25 +399,32 @@
   }
 
   @media (max-width: 768px) {
-    .event-basics {
-      grid-template-columns: 1fr;
+    .duration .formFieldValue {
+      width: 100%;
     }
 
-    .all-day {
-      padding: 10px 12px;
+    .schedule-details__add-author {
+      width: 48px;
+      min-width: 48px;
+      min-height: 48px;
+    }
+
+    .schedule-details__add-author > icon-lucide-plus {
+      color: var(--solid-ui-color-primary, #7c4dff);
+    }
+
+    .event-basics {
+      grid-template-columns: 1fr;
+      gap: 15px;
     }
 
     .author-fields > div > div:first-child > div {
       grid-template-columns: 32px minmax(0, 1fr) 42px;
     }
 
-    .schedule-pane__author-labels {
-      grid-template-columns: 32px minmax(0, 1fr) 42px;
-    }
-
-    .schedule-pane__author-labels span:last-child {
-      grid-column: 2;
-      grid-row: 2;
+    .author-fields > div > div:first-child > div::before {
+      grid-row: 1 / span 2;
+      align-self: center;
     }
 
     .author-fields div:has(> .formFieldName):nth-child(2) {
@@ -442,27 +435,39 @@
     .author-fields [data-testid='deleteButtonWithCheck'],
     .author-fields div[style*='position: relative'] {
       grid-column: 3;
-      grid-row: 1;
+      grid-row: 1 / span 2;
+      align-self: center;
     }
   }
 }
 
 :host([layout='mobile']) {
+  .duration .formFieldValue {
+    width: 100%;
+  }
+
+  .schedule-details__add-author {
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .schedule-details__add-author > icon-lucide-plus {
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
   .event-basics {
     grid-template-columns: 1fr;
+    gap: 15px;
   }
 
   .author-fields > div > div:first-child > div {
     grid-template-columns: 32px minmax(0, 1fr) 42px;
   }
 
-  .schedule-pane__author-labels {
-    grid-template-columns: 32px minmax(0, 1fr) 42px;
-  }
-
-  .schedule-pane__author-labels span:last-child {
-    grid-column: 2;
-    grid-row: 2;
+  .author-fields > div > div:first-child > div::before {
+    grid-row: 1 / span 2;
+    align-self: center;
   }
 
   .author-fields div:has(> .formFieldName):nth-child(2) {
@@ -473,6 +478,7 @@
   .author-fields [data-testid='deleteButtonWithCheck'],
   .author-fields div[style*='position: relative'] {
     grid-column: 3;
-    grid-row: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
   }
 }

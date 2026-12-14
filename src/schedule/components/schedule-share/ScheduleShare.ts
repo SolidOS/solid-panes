@@ -26,8 +26,11 @@ export default class ScheduleShare extends WebComponent {
   @property({ attribute: false })
   accessor recipients: string[] = []
 
-  @property({ type: Boolean })
+  @property({ type: Boolean, reflect: true })
   accessor ready = false
+
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
 
   @state()
   private accessor status = ''
@@ -90,34 +93,50 @@ export default class ScheduleShare extends WebComponent {
   }
 
   render () {
+    if (!this.ready) return html``
+
     return html`
       <section aria-label="Invite people to respond">
-        <div class="icon"><icon-lucide-link aria-hidden="true"></icon-lucide-link></div>
+        ${this.layout === 'desktop'
+          ? html`<div class="icon"><icon-lucide-link aria-hidden="true"></icon-lucide-link></div>`
+          : nothing}
         <div class="content">
           <h3>Invite people to respond</h3>
-          <p>${this.ready
-            ? 'Share this poll link when you are ready.'
-            : 'Complete setup and preview the poll before sharing.'}</p>
-          ${this.ready ? html`<a class="url" href=${this.pollUrl}>${this.pollTitle || 'Open poll'}</a>` : nothing}
+          <p>Share this poll link.</p>
           ${this.showLinkFallback
             ? html`<input class="copy-fallback" aria-label="Poll link to copy" readonly .value=${this.pollUrl}>`
             : nothing}
           <p class="status" role="status">${this.status}</p>
         </div>
         <div class="actions">
-          <solid-ui-button variant="secondary" type="button" ?disabled=${!this.ready} @click=${() => this.copy(this.pollUrl, 'Poll link')}>
-            <icon-lucide-copy slot="left-icon" aria-hidden="true"></icon-lucide-copy>
-            Copy link
+          <solid-ui-button
+            class="schedule-action-button"
+            variant=${this.layout === 'mobile' ? 'ghost' : 'secondary'}
+            type="button"
+            aria-label="Copy link"
+            ?disabled=${!this.ready}
+            @click=${() => this.copy(this.pollUrl, 'Poll link')}>
+            ${this.layout === 'desktop'
+              ? html`
+                <icon-lucide-copy slot="left-icon" aria-hidden="true"></icon-lucide-copy>
+                <span>Copy link</span>
+              `
+              : html`<icon-lucide-copy slot="icon" aria-hidden="true"></icon-lucide-copy>`}
           </solid-ui-button>
           <solid-ui-button
-            variant="primary"
+            class="schedule-action-button"
+            variant=${this.layout === 'mobile' ? 'ghost' : 'primary'}
             type="button"
             data-share-options
             aria-label="Email invitees"
             ?disabled=${!this.ready}
             @click=${() => { this.optionsOpen = true }}>
-            <icon-lucide-mail slot="left-icon" aria-hidden="true"></icon-lucide-mail>
-            Email invitees
+            ${this.layout === 'desktop'
+              ? html`
+                <icon-lucide-mail slot="left-icon" aria-hidden="true"></icon-lucide-mail>
+                <span>Email invitees</span>
+              `
+              : html`<icon-lucide-mail slot="icon" aria-hidden="true"></icon-lucide-mail>`}
           </solid-ui-button>
         </div>
       </section>

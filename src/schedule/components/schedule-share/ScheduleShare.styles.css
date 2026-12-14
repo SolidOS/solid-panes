@@ -25,6 +25,7 @@
   .icon icon-lucide-link {
     width: 20px;
     height: 20px;
+    color: var(--solid-ui-color-primary, #7c4dff);
   }
 
   .content {
@@ -45,14 +46,6 @@
     margin-top: 6px;
     color: var(--solid-ui-color-gray-500, #667085);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
-  }
-
-  .url {
-    display: block;
-    margin-top: 6px;
-    color: var(--solid-ui-color-primary, #7c4dff);
-    overflow-wrap: anywhere;
-    user-select: text;
   }
 
   .copy-fallback {
@@ -105,16 +98,97 @@
 
   @media (max-width: 768px) {
     section {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      box-sizing: border-box;
+      width: 100%;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 8px;
     }
 
     .content {
-      flex-basis: calc(100% - 64px);
+      grid-column: 1;
+    }
+
+    p {
+      margin-top: 0;
+      font-size: var(--solid-ui-font-size-xs, 0.75rem);
+    }
+
+    h3 {
+      font-size: var(--solid-ui-font-size-sm, 0.875rem);
     }
 
     .actions {
-      width: 100%;
+      grid-column: 2;
+      grid-row: 1;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+    }
+
+    .actions > solid-ui-button.schedule-action-button {
+      width: 48px;
+      min-width: 48px;
+      min-height: 48px;
+    }
+
+    .schedule-action-button > icon-lucide-copy,
+    .schedule-action-button > icon-lucide-mail {
+      width: 22px;
+      height: 22px;
+      color: var(--solid-ui-color-primary, #7c4dff);
     }
   }
+}
 
+:host(:not([ready])) {
+  display: none;
+}
+
+:host([layout='mobile']) {
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    box-sizing: border-box;
+    width: 100%;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 8px;
+  }
+
+  .content {
+    grid-column: 1;
+  }
+
+  p {
+    margin-top: 0;
+    font-size: var(--solid-ui-font-size-xs, 0.75rem);
+  }
+
+  h3 {
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .actions > solid-ui-button.schedule-action-button {
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .schedule-action-button > icon-lucide-copy,
+  .schedule-action-button > icon-lucide-mail {
+    width: 22px;
+    height: 22px;
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
 }
