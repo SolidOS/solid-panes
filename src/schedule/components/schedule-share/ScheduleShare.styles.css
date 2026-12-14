@@ -74,6 +74,19 @@
     gap: 8px;
   }
 
+  solid-ui-dialog-content {
+    box-sizing: border-box;
+    width: min(600px, 80vw);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  solid-ui-dialog-content p {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
   .invitation-label {
     margin-top: 16px;
   }
@@ -81,6 +94,7 @@
   .invitation-text {
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
     max-height: 180px;
     margin-top: 8px;
     padding: 10px;
@@ -93,6 +107,7 @@
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    word-break: break-word;
     user-select: text;
   }
 
@@ -139,6 +154,10 @@
       width: 22px;
       height: 22px;
       color: var(--solid-ui-color-primary, #7c4dff);
+    }
+
+    solid-ui-dialog-content {
+      width: 100%;
     }
   }
 }
@@ -190,5 +209,9 @@
     width: 22px;
     height: 22px;
     color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  solid-ui-dialog-content {
+    width: 100%;
   }
 }
