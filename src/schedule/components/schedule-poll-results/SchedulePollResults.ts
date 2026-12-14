@@ -1,7 +1,7 @@
 import { html, type PropertyValues } from 'lit'
 import { customElement, property } from 'lit/decorators.js'
 import { graph, Query, st, sym, variable, type Literal, type NamedNode, type Node as RdfNode, type Statement } from 'rdflib'
-import { WebComponent, login, matrix, ns, utils, widgets } from 'solid-ui'
+import { WebComponent, log, login, matrix, ns, utils, widgets } from 'solid-ui'
 
 import 'solid-ui/components/button'
 import 'solid-ui/components/combobox'
@@ -124,7 +124,7 @@ export default class SchedulePollResults extends WebComponent {
     )
     const meEmail = normalizeEmail(me)
     const isMe = (person: NamedNode) => (
-      person.sameTerm(me) || (meEmail !== '' && normalizeEmail(person) === meEmail)
+      person.sameTerm(me) || (Boolean(meEmail) && normalizeEmail(person) === meEmail)
     )
     const respondents = [...new Map(
       [
@@ -408,6 +408,13 @@ export default class SchedulePollResults extends WebComponent {
       if (!this.isConnected || this.context !== context) return
       const me = loginContext.me
       if (!me) return
+      // The profile email is needed to merge the logged-in user with their invitee row.
+      try {
+        await kb.fetcher.load(me.doc())
+      } catch (error) {
+        log.debug('Could not load profile for poll consolidation: ' + (error instanceof Error ? error.message : String(error)))
+      }
+      if (!this.isConnected || this.context !== context) return
       this.displayMatrix(dataPointForNT, possibleTimes, me)
     } catch (error) {
       context.onError(false, error instanceof Error ? error.message : String(error))
