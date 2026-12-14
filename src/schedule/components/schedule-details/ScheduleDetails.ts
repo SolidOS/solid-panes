@@ -38,6 +38,9 @@ export default class ScheduleDetails extends WebComponent {
   @property({ type: Boolean, attribute: 'all-day', reflect: true })
   accessor allDay = true
 
+  @property({ attribute: false })
+  accessor allDayLocked = false
+
   private authorsObserver?: MutationObserver
   @property({ state: true })
   private accessor savingAllDay = false
@@ -162,7 +165,7 @@ export default class ScheduleDetails extends WebComponent {
 
   private changeAllDay = async () => {
     const form = this.form
-    if (!form || this.savingAllDay) return
+    if (!form || this.savingAllDay || this.allDayLocked) return
     const nextValue = !this.allDay
     const allowed = this.dispatchEvent(new CustomEvent<ScheduleAllDayChangeDetail>(
       'solid-panes-schedule-before-all-day-change',
@@ -211,8 +214,10 @@ export default class ScheduleDetails extends WebComponent {
       <div class="all-day">
         <div>
           <span class="formFieldName">All-day event</span>
-          <p>
-            ${this.allDay
+          <p id="all-day-description">
+            ${this.allDayLocked
+              ? 'The all-day setting cannot be changed after the poll is published.'
+              : this.allDay
               ? 'Proposals use dates only. Switching to timed sets times to midnight.'
               : 'Proposals include a date and time. Switching to all-day removes the times.'}
           </p>
@@ -221,8 +226,10 @@ export default class ScheduleDetails extends WebComponent {
           class="schedule-pane__all-day-toggle"
           type="button"
           aria-label="All-day event"
+          aria-describedby="all-day-description"
           aria-pressed=${this.allDay}
-          ?disabled=${this.savingAllDay}
+          aria-busy=${this.savingAllDay}
+          ?disabled=${this.savingAllDay || this.allDayLocked}
           @click=${this.changeAllDay}>
           All Day
         </button>

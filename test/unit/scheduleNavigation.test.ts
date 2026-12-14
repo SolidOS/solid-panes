@@ -159,6 +159,9 @@ describe('schedule setup navigation', () => {
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
+      if (callback) Reflect.apply(callback, null, [true, '', new Response(null, { headers: { ETag: '"draft"' } })])
+    })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => {
       onUpdated?.('', true, '')
@@ -393,10 +396,15 @@ describe('schedule setup navigation', () => {
     store.add(subject, ns.sched('option'), option, subject.doc())
     store.add(option, ns.cal('dtstart'), literal('2026-12-12', ns.xsd('date')), subject.doc())
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
+      if (callback) Reflect.apply(callback, null, [true, '', new Response(null, { headers: { ETag: '"draft"' } })])
+    })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
     const update = vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => {
-      onUpdated?.('', false, 'Save failed')
+      onUpdated?.('', false, '', Object.assign(new Error('Web error: 412'), {
+        response: new Response(null, { status: 412 })
+      }))
     })
     const pane = schedulePane.render(subject, {
       dom: document,
@@ -407,17 +415,20 @@ describe('schedule setup navigation', () => {
     pane.querySelector('solid-panes-schedule-details')?.shadowRoot?.querySelector<HTMLButtonElement>('.all-day button')?.click()
     await vi.waitFor(() => expect(update).toHaveBeenCalledOnce())
     const [deletes, inserts] = update.mock.calls[0]
+    expect(update.mock.calls[0][4]?.headers).toEqual({ 'If-Match': '"draft"' })
     expect(deletes).toHaveLength(2)
     expect(inserts).toEqual(expect.arrayContaining([
       expect.objectContaining({ predicate: ns.sched('allDay'), object: literal('false', ns.xsd('boolean')) }),
       expect.objectContaining({ predicate: ns.cal('dtstart'), object: literal('2026-12-12T00:00:00', ns.xsd('dateTime')) })
     ]))
     expect(store.anyValue(option, ns.cal('dtstart'))).toBe('2026-12-12')
-    await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute('message', 'Save failed'))
+    await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
+      'message', 'The poll changed while saving. Reload before trying to change the all-day setting.'
+    ))
     expect(pane.querySelector('solid-panes-schedule-details')?.shadowRoot?.querySelector('.all-day button')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('switches between timed and all-day proposals before anyone responds', async () => {
+  it('switches between timed and all-day proposals before publication', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
@@ -428,7 +439,7 @@ describe('schedule setup navigation', () => {
     store.add(option, ns.cal('dtstart'), literal('2026-12-12T16:00', ns.xsd('dateTime')), subject.doc())
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
     const refresh = vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
-      if (callback) Reflect.apply(callback, null, [true, ''])
+      if (callback) Reflect.apply(callback, null, [true, '', new Response(null, { headers: { ETag: '"draft"' } })])
     })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
@@ -457,20 +468,20 @@ describe('schedule setup navigation', () => {
     expect(store.each(subject, ns.sched('allDay'), undefined, subject.doc())).toEqual([literal('false', ns.xsd('boolean'))])
     expect(store.any(option, ns.cal('dtstart'), undefined, subject.doc())).toEqual(literal('2026-12-12T00:00:00', ns.xsd('dateTime')))
     expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh.mock.calls.map(([doc]) => doc)).toEqual([subject.doc(), subject.doc()])
     expect(update).toHaveBeenCalledTimes(2)
   })
 
-  it('blocks switching if a response appears when results are refreshed', async () => {
+  it('locks the all-day toggle if a stale draft has been published', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
     const subject = sym('https://pod.example/poll/details.ttl#event')
-    const resultsDoc = sym('https://pod.example/poll/results.ttl')
     store.add(subject, ns.sched('allDay'), literal('false', ns.xsd('boolean')), subject.doc())
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
     vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
-      store.add(sym(resultsDoc.uri + '#cell'), ns.sched('availabilty'), ns.sched('Yes'), resultsDoc)
-      if (callback) Reflect.apply(callback, null, [true, ''])
+      store.add(subject, ns.sched('ready'), literal('2026-12-12T10:00:00Z', ns.xsd('dateTime')), subject.doc())
+      if (callback) Reflect.apply(callback, null, [true, '', new Response(null, { headers: { ETag: '"published"' } })])
     })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
@@ -486,13 +497,14 @@ describe('schedule setup navigation', () => {
 
     toggle()?.click()
     await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
-      'message', 'Change the all-day setting only before anyone has selected poll availability.'
+      'message', 'The all-day setting cannot be changed after the poll is published.'
     ))
     expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle()).toBeDisabled()
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('does not switch when poll responses cannot be checked', async () => {
+  it('does not switch when publication cannot be checked', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
@@ -500,7 +512,7 @@ describe('schedule setup navigation', () => {
     store.add(subject, ns.sched('allDay'), literal('false', ns.xsd('boolean')), subject.doc())
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
     vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
-      if (callback) Reflect.apply(callback, null, [false, 'Could not load responses'])
+      if (callback) Reflect.apply(callback, null, [false, 'Could not load details'])
     })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
@@ -516,13 +528,13 @@ describe('schedule setup navigation', () => {
 
     toggle()?.click()
     await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
-      'message', 'Could not load responses'
+      'message', 'Could not load details'
     ))
     expect(toggle()).toHaveAttribute('aria-pressed', 'false')
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('allows switching when the results document does not exist yet', async () => {
+  it('does not switch when the server does not provide a strong ETag', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)
     store.updater = new UpdateManager(store)
@@ -530,13 +542,11 @@ describe('schedule setup navigation', () => {
     store.add(subject, ns.sched('allDay'), literal('false', ns.xsd('boolean')), subject.doc())
     vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
     vi.spyOn(store.fetcher, 'refresh').mockImplementation((_doc, callback) => {
-      if (callback) Reflect.apply(callback, null, [false, 'Not found', { status: 404 }])
+      if (callback) Reflect.apply(callback, null, [true, '', new Response(null, { headers: { ETag: 'W/"draft"' } })])
     })
     vi.spyOn(store.updater, 'editable').mockReturnValue(true)
     vi.spyOn(authn, 'checkUser').mockResolvedValue(sym('https://pod.example/profile#me'))
-    const update = vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => {
-      onUpdated?.('', true, '')
-    })
+    const update = vi.spyOn(store.updater, 'update')
     const pane = schedulePane.render(subject, {
       dom: document,
       session: { store }
@@ -547,8 +557,11 @@ describe('schedule setup navigation', () => {
     await vi.waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'false'))
 
     toggle()?.click()
-    await vi.waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'))
-    expect(update).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(pane.querySelector('solid-ui-error-state')).toHaveAttribute(
+      'message', 'Could not safely change the all-day setting: the server did not provide a strong ETag.'
+    ))
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('shows a published poll to a respondent without details write access', async () => {
