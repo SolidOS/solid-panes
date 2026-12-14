@@ -577,6 +577,58 @@ describe('schedule setup navigation', () => {
     expect(pane.querySelector('solid-panes-schedule-details')).toBeNull()
   })
 
+  it('reuses the response when context changes during response initialization', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const me = sym('https://pod.example/profile#me')
+    const invitation = sym('https://pod.example/poll/details.ttl#event')
+    vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({ ...context, me }))
+    vi.spyOn(store.fetcher, 'load').mockResolvedValue(new Response())
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    let finishUpdate: (() => void) | undefined
+    const update = vi.spyOn(store.updater, 'update').mockImplementation((_deletes, inserts, onUpdated) => {
+      finishUpdate = () => {
+        if (Array.isArray(inserts)) store.add(inserts)
+        onUpdated?.('', true, '')
+      }
+    })
+    const poll = new SchedulePollResults()
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation,
+      subject: invitation,
+      resultsDoc: sym('https://pod.example/poll/results.ttl'),
+      possibleAvailabilities: [],
+      canEdit: true,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError: vi.fn()
+    }
+    document.body.appendChild(poll)
+    await vi.waitFor(() => expect(update).toHaveBeenCalledOnce())
+    const refresh = () => poll.shadowRoot?.querySelector('[aria-label="Refresh responses"]')
+    const firstRefresh = refresh()
+    expect(firstRefresh).toHaveAttribute('disabled')
+
+    poll.context = { ...poll.context, canEdit: false }
+    await poll.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(update).toHaveBeenCalledOnce()
+
+    finishUpdate?.()
+    await vi.waitFor(() => {
+      expect(refresh()).not.toBe(firstRefresh)
+      expect(refresh()).not.toHaveAttribute('disabled')
+    })
+    expect(update).toHaveBeenCalledOnce()
+    const responses = store.each(invitation, ns.sched('response'))
+    expect(responses).toHaveLength(1)
+    expect(store.holds(responses[0], ns.dc('author'), me)).toBe(true)
+    expect(poll.context.onError).not.toHaveBeenCalled()
+  })
+
   it('replaces poll actions on context changes without duplicating refresh controls', async () => {
     const store = graph()
     store.fetcher = new Fetcher(store)

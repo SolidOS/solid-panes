@@ -82,4 +82,7 @@ export function showWorkspaceDialog (options: WorkspaceDialogOptions): void {
 
   dialog.append(header, content)
   dom.body.appendChild(dialog)
+  void (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete.then(() => {
+    dialog.shadowRoot?.querySelector('dialog')?.addEventListener('close', closeDialog, { once: true })
+  })
 }
