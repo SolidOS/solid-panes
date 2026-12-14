@@ -25,7 +25,9 @@ function createPadPaneElement (dom: Document): PadPaneElement {
       disposePadSubscription?: () => void
 
       disconnectedCallback () {
-        this.disposePadSubscription?.()
+        queueMicrotask(() => {
+          if (!this.isConnected) this.disposePadSubscription?.()
+        })
       }
     }
 
