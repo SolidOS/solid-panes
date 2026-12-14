@@ -25,7 +25,10 @@ export function annotateScheduleForm (
 
   container.querySelectorAll<HTMLInputElement>('input[type="date"], input[type="datetime-local"]')
     .forEach(input => {
-      input.closest('.formFieldValue')?.parentElement?.classList.add(
+      const field = input.closest('.formFieldValue')?.parentElement
+      const label = field?.querySelector<HTMLElement>('.formFieldName')?.textContent?.trim()
+      if (label) input.setAttribute('aria-label', label)
+      field?.classList.add(
         'schedule-pane__time-proposal'
       )
     })

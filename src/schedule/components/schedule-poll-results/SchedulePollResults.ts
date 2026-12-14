@@ -489,8 +489,10 @@ export default class SchedulePollResults extends WebComponent {
       const responseAuthors = kb.each(invitation, ns.sched('response'))
         .map(response => kb.any(response as NamedNode, ns.dc('author')))
         .filter((author): author is NamedNode => author?.termType === 'NamedNode')
+      const invitees = kb.each(invitation, ns.sched('invitee'))
+        .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
       const profileDocs = [...new Map(
-        [me, ...responseAuthors].map(person => [person.doc().uri, person.doc()] as const)
+        [me, ...invitees, ...responseAuthors].map(person => [person.doc().uri, person.doc()] as const)
       ).values()]
       const fetcher = kb.fetcher
       await Promise.all(profileDocs.map(async profileDoc => {
