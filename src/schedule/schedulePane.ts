@@ -1,28 +1,49 @@
-/*   Scheduler Pane
- **
- **
- */
-/* global alert */
-
+/*   Scheduler Pane    */
 import 'solid-ui/components/button'
+import 'solid-ui/components/dialog'
+import 'solid-ui/components/dialog-content'
+import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/error-state'
-import { authn } from 'solid-logic'
+import '~icons/lucide/x'
+import { authn, solidLogicSingleton } from 'solid-logic'
 import { icons, ns, login, log } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
-import { graph, literal, parse, serialize, st, sym, type Literal, type NamedNode, type Statement } from 'rdflib'
+import { literal, parse, st, sym, type Literal, type NamedNode, type Statement } from 'rdflib'
 import './components/schedule-section'
 import './components/schedule-navbar'
 import './components/schedule-header'
-import ScheduleInvitees, { type ScheduleInviteesForm } from './components/schedule-invitees'
-import SchedulePollResults, { type SchedulePollResultsContext } from './components/schedule-poll-results'
-import ScheduleTimeProposals, { type ScheduleTimeProposalsForm } from './components/schedule-time-proposals'
-import ScheduleDetails from './components/schedule-details'
-import ScheduleShare from './components/schedule-share'
+import './components/schedule-invitees'
+import './components/schedule-poll-results'
+import './components/schedule-time-proposals'
+import './components/schedule-details'
+import './components/schedule-share'
+import type ScheduleNavbar from './components/schedule-navbar'
+import type ScheduleHeader from './components/schedule-header'
+import type ScheduleInvitees from './components/schedule-invitees'
+import type { ScheduleInviteesForm } from './components/schedule-invitees'
+import type SchedulePollResults from './components/schedule-poll-results'
+import type { SchedulePollResultsContext } from './components/schedule-poll-results'
+import type ScheduleTimeProposals from './components/schedule-time-proposals'
+import type { ScheduleTimeProposalsForm } from './components/schedule-time-proposals'
+import type ScheduleDetails from './components/schedule-details'
+import type ScheduleShare from './components/schedule-share'
 import formText from './formsForSchedule.ttl'
+import { getScheduleResults, showBootstrap as renderBootstrap } from './helpers'
 import './schedulePane.css'
 import '../styles/utilities.css'
 
-// @@ Give other combos too-- see schedule ontology
+declare global {
+  interface HTMLElementTagNameMap {
+    'solid-panes-schedule-header': ScheduleHeader
+    'solid-panes-schedule-navbar': ScheduleNavbar
+    'solid-panes-schedule-details': ScheduleDetails
+    'solid-panes-schedule-share': ScheduleShare
+    'solid-panes-schedule-time-proposals': ScheduleTimeProposals
+    'solid-panes-schedule-invitees': ScheduleInvitees
+    'solid-panes-schedule-poll-results': SchedulePollResults
+  }
+}
+
 const possibleAvailabilities = [
   ns.sched('No'),
   ns.sched('Maybe'),
@@ -144,115 +165,34 @@ export const schedulePane = {
       const thisInstance =
         options.useExisting || sym(options.newBase + 'index.ttl#this')
 
-      const fail = function (body: string) {
+      const fail = function (body: string | Error) {
         if (settled) return
         settled = true
         agenda.length = 0
+        const message = body instanceof Error ? body.message : String(body)
+        log.debug('Schedule creation failed: ' + message)
         log.debug(
-          'Error in Schedule Pane: Error constructing new scheduler: ' + body
+          'Schedule creation stopped; resources created before the failure were not removed'
         )
-        reject(new Error(body))
+        reject(body instanceof Error ? body : new Error(message))
       }
 
-      const complainIfBad = function (ok: boolean, body: string) {
+      const complainIfBad = function (ok: boolean, body: string | Error) {
         if (ok) return
         fail(body)
       }
 
-      // ////////////////////// Accesss control
-
-      // The details document is readable by authenticated Solid agents, while
-      // the results document is readable and writable by authenticated agents.
-      // The creator retains read, write, and control access to both documents.
-      // Invitee email addresses do not create individual ACL grants.
-
-      const genACLtext = function (docURI: string, aclURI: string, allWrite: boolean) {
-        const g = graph()
-        const auth = ns.acl
-        let a = g.sym(aclURI + '#a1')
-        const acl = g.sym(aclURI)
-        const doc = g.sym(docURI)
-        g.add(a, ns.rdf('type'), auth('Authorization'), acl)
-        g.add(a, auth('accessTo'), doc, acl)
-        g.add(a, auth('agent'), options.me as NamedNode, acl)
-        g.add(a, auth('mode'), auth('Read'), acl)
-        g.add(a, auth('mode'), auth('Write'), acl)
-        g.add(a, auth('mode'), auth('Control'), acl)
-
-        a = g.sym(aclURI + '#a2')
-        g.add(a, ns.rdf('type'), auth('Authorization'), acl)
-        g.add(a, auth('accessTo'), doc, acl)
-        g.add(a, auth('agentClass'), ns.foaf('Agent'), acl)
-        g.add(a, auth('mode'), auth('Read'), acl)
-        if (allWrite) {
-          g.add(a, auth('mode'), auth('Write'), acl)
-        }
-        return serialize(acl, g, aclURI, 'text/turtle')
-      }
-
-      const setACL2 = function setACL2 (docURI, allWrite, callbackFunction) {
-        let callbackCalled = false
-        const callbackOnce = function (ok, message?) {
-          if (callbackCalled) return
-          callbackCalled = true
-          callbackFunction(ok, message)
-        }
-        const aclDoc = kb.any(
-          kb.sym(docURI),
-          kb.sym('http://www.iana.org/assignments/link-relations/acl')
-        ) as NamedNode | null // @@ check that this get set by web.js
-
-        if (aclDoc) {
-          // Great we already know where it is
-          const aclText = genACLtext(docURI, aclDoc.uri, allWrite)
-
-          return fetcher
-            .webOperation('PUT', aclDoc.uri, {
-              data: aclText,
-              contentType: 'text/turtle'
-            })
-            .then(_result => callbackOnce(true))
-            .catch(err => {
-              callbackOnce(false, err.message)
-            })
-        } else {
-          return fetcher
-            .load(docURI)
-            .then(() => {
-              const aclDoc = kb.any(
-                kb.sym(docURI),
-                kb.sym('http://www.iana.org/assignments/link-relations/acl')
-              ) as NamedNode | null
-
-              if (!aclDoc) {
-                throw new Error('No Link rel=ACL header for ' + docURI)
-              }
-
-              const aclText = genACLtext(docURI, aclDoc.uri, allWrite)
-
-              return fetcher.webOperation('PUT', aclDoc.uri, {
-                data: aclText,
-                contentType: 'text/turtle'
-              })
-            })
-            .then(_result => callbackOnce(true))
-            .catch(err => {
-              callbackOnce(false, err.message)
-            })
-        }
-      }
-
       // Body of mintNew
-      const fetcher = kb.fetcher
       const updater = kb.updater
+      const acl = solidLogicSingleton.acl
 
       let me: NamedNode | null = options.me || authn.currentUser()
       if (!me) {
         log.debug('Schedule pane mint requested without a logged-in user')
-        alert('NOT LOGGED IN')
         reject(new Error('Schedule pane requires a logged-in user'))
         return
       }
+      options.me = me
 
       const baseDir = thisInstance.dir()
       if (!baseDir) {
@@ -294,17 +234,19 @@ export const schedulePane = {
             const newURI = newBase + item.local
 
             const setThatACL = function () {
-              setACL2(newURI, false, function (ok, message) {
-                if (!ok) {
-                  complainIfBad(
-                    ok,
-                    'FAILED to set ACL ' + newURI + ' : ' + message
-                  )
-                  log.debug('FAILED to set ACL ' + newURI + ' : ' + message)
-                } else {
+              if (!me) {
+                complainIfBad(false, 'FAILED to set ACL ' + newURI + ': no logged-in user')
+                return
+              }
+              acl.setACLUserPublic(newURI, me, { public: ['Read'] })
+                .then(() => {
                   runNextAgendaItem(agenda) // beware too much nesting
-                }
-              })
+                })
+                .catch(error => {
+                  const message = error instanceof Error ? error.message : String(error)
+                  complainIfBad(false, 'FAILED to set ACL ' + newURI + ' : ' + message)
+                  log.debug('FAILED to set ACL ' + newURI + ' : ' + message)
+                })
             }
 
             kb.fetcher
@@ -366,14 +308,14 @@ export const schedulePane = {
             } else {
               complainIfBad(
                 ok,
-                'FAILED to save new scheduler at: ' +
-                  newDetailsDoc +
+                'Failed to save Scheduler details at ' +
+                  newDetailsDoc.uri +
                   ' : ' +
                   message
               )
               log.debug(
-                'FAILED to save new scheduler at: ' +
-                  newDetailsDoc +
+                'Failed to save Scheduler details at ' +
+                  newDetailsDoc.uri +
                   ' : ' +
                   message
               )
@@ -394,29 +336,60 @@ export const schedulePane = {
           .catch(err => {
             complainIfBad(
               false,
-              'Failed to initialize empty results file: ' + err.message
+              'Failed to initialize empty results file at ' +
+                newResultsDoc.uri +
+                ': ' +
+                err.message
             )
           })
       })
 
       agenda.push(function () {
-        setACL2(newResultsDoc.uri, true, function (ok, body) {
-          complainIfBad(
-            ok,
-            'Failed to set Read-Write ACL on results file: ' + body
-          )
-          if (ok) runNextAgendaItem(agenda)
-        })
+        if (!me) {
+          complainIfBad(false, 'Failed to set Read-Write ACL on results file ' + newResultsDoc.uri + ': no logged-in user')
+          return
+        }
+        acl.setACLUserPublic(newResultsDoc.uri, me, { public: ['Read', 'Write'] })
+          .then(() => runNextAgendaItem(agenda))
+          .catch(error => {
+            const message = error instanceof Error ? error.message : String(error)
+            complainIfBad(
+              false,
+              'Failed to set Read-Write ACL on results file ' +
+                newResultsDoc.uri +
+                ': ' +
+                message
+            )
+          })
       })
 
       agenda.push(function () {
-        setACL2(newDetailsDoc.uri, false, function (ok, body) {
-          complainIfBad(
-            ok,
-            'Failed to set read ACL on configuration file: ' + body
-          )
-          if (ok) runNextAgendaItem(agenda)
-        })
+        if (!me) {
+          complainIfBad(false, 'Failed to set read ACL on Scheduler details ' + newDetailsDoc.uri + ': no logged-in user')
+          return
+        }
+          const owner = me
+          kb.fetcher.load(newDetailsDoc)
+            .then(result => {
+              if (!result.ok) {
+                throw new Error(
+                  'Failed to load Scheduler details before setting ACL ' +
+                  newDetailsDoc.uri
+                )
+              }
+              return acl.setACLUserPublic(newDetailsDoc.uri, owner, { public: ['Read'] })
+            })
+            .then(() => runNextAgendaItem(agenda))
+            .catch(error => {
+              const aclMessage = error instanceof Error ? error.message : String(error)
+              complainIfBad(
+                false,
+                'Failed to set read ACL on Scheduler details ' +
+                  newDetailsDoc.uri +
+                  ': ' +
+                  aclMessage
+              )
+            })
       })
 
       agenda.push(function () {
@@ -458,12 +431,12 @@ export const schedulePane = {
     const base = baseDir.uri
 
     const resultsDoc = sym(base + 'results.ttl')
-    // We can't in fact host stuff from there because of CORS
+    // Keep the form document URI stable while parsing the bundled Turtle text.
     const formsURI =
       'https://solidos.github.io/solid-panes/schedule/formsForSchedule.ttl'
 
-    const form1 = sym(formsURI + '#form1')
-    const form3 = sym(formsURI + '#form3')
+    const eventDetailsFormDefinition = sym(formsURI + '#form1')
+    const inviteesFormDefinition = sym(formsURI + '#form3')
 
     parse(formText, kb, formsURI, 'text/turtle') // Load forms directly
 
@@ -494,25 +467,64 @@ export const schedulePane = {
     //
 
     const newInstanceButton = function () {
-      const b = login.newAppInstance(
-        dom,
-        { noun: 'scheduler', appPathSegment },
-        function (workspace: string | null, newBase: string) {
-          return initializeNewInstanceInWorkspace(
-            sym(workspace || newBase)
-          )
+      const wrapper = dom.createElement('div')
+      const trigger = dom.createElement('solid-ui-button')
+      trigger.setAttribute('variant', 'primary')
+      trigger.setAttribute('type', 'button')
+      trigger.setAttribute('aria-label', 'Make new Scheduler')
+      trigger.textContent = 'Make new Scheduler'
+      trigger.addEventListener('click', () => {
+        const dialog = dom.createElement('solid-ui-dialog')
+        dialog.setAttribute('title', 'Make new Scheduler')
+
+        const closeDialog = () => {
+          const nativeDialog = dialog.shadowRoot?.querySelector('dialog')
+          if (nativeDialog?.open) nativeDialog.close()
+          dialog.remove()
         }
-      )
-      return b
+
+        const header = dom.createElement('solid-ui-dialog-header')
+        header.setAttribute('slot', 'header')
+        const heading = dom.createElement('h2')
+        heading.textContent = 'Make new Scheduler'
+        const close = dom.createElement('solid-ui-button')
+        close.setAttribute('variant', 'ghost')
+        close.setAttribute('type', 'button')
+        close.setAttribute('aria-label', 'Close Make new Scheduler dialog')
+        const closeIcon = dom.createElement('icon-lucide-x')
+        closeIcon.setAttribute('slot', 'icon')
+        close.appendChild(closeIcon)
+        close.addEventListener('click', closeDialog)
+        header.append(heading, close)
+
+        const content = dom.createElement('solid-ui-dialog-content')
+        const workspacePicker = login.selectWorkspace(
+          dom,
+          { noun: 'scheduler', appPathSegment },
+          (workspace: string | null, newBase: string) => {
+            closeDialog()
+            return initializeNewInstanceAtDestination(
+              sym(workspace || newBase),
+              true
+            )
+          }
+        )
+        content.appendChild(workspacePicker)
+
+        dialog.append(header, content)
+        dom.body.appendChild(dialog)
+      })
+      wrapper.appendChild(trigger)
+      return wrapper
     } // newInstanceButton
 
     // ///////////////////////  Create new document files for new instance of app
 
-    const initializeNewInstanceInWorkspace = function (ws: NamedNode) {
-      const uriPrefix = kb.any(ws, ns.space('uriPrefix'))
+    const initializeNewInstanceAtDestination = function (destination: NamedNode, noIndexHTML = false) {
+      const uriPrefix = kb.any(destination, ns.space('uriPrefix'))
       let newBase = ''
       if (!uriPrefix) {
-        newBase = ws.uri.split('#')[0]
+        newBase = destination.uri.split('#')[0]
       } else {
         newBase = uriPrefix.value
       }
@@ -523,33 +535,45 @@ export const schedulePane = {
       const now = new Date()
       newBase += appPathSegment + '/id' + now.getTime() + '/' // unique id
 
-      initializeNewInstanceAtBase(thisInstance, newBase)
+      initializeNewInstanceAtBase(thisInstance, newBase, noIndexHTML)
     }
 
-    const initializeNewInstanceAtBase = function (thisInstance: NamedNode, newBase: string) {
-      const options: MintOptions = { thisInstance, newBase }
+    const initializeNewInstanceAtBase = function (
+      thisInstance: NamedNode,
+      newBase: string,
+      noIndexHTML = false
+    ) {
+      const options: MintOptions = { thisInstance, newBase, noIndexHTML }
       schedulePane.mintNew(context, options)
         .then(function (options) {
           if (!options.newInstance) {
             throw new Error('New scheduler instance was not returned')
           }
-          const p = div.appendChild(dom.createElement('p'))
-          p.setAttribute('style', 'font-size: 140%;')
-          p.innerHTML =
-            'Your <a href=\'' +
-            options.newInstance.uri +
-            '\'><b>new scheduler</b></a> is ready to be set up. ' +
-            '<br/><br/><a href=\'' +
-            options.newInstance.uri +
-            '\'>Say when you what days work for you.</a>'
+          const success = div.appendChild(dom.createElement('div'))
+          success.className = 'schedule-pane__creation-success'
+          success.setAttribute('role', 'status')
+          success.setAttribute('aria-live', 'polite')
+
+          const readyMessage = success.appendChild(dom.createElement('p'))
+          readyMessage.append('Your ')
+          const schedulerLink = readyMessage.appendChild(dom.createElement('a'))
+          schedulerLink.href = options.newInstance.uri
+          schedulerLink.textContent = 'new scheduler'
+          schedulerLink.className = 'schedule-pane__creation-success-link'
+          readyMessage.append(' is ready to be set up.')
+
+          const setupMessage = success.appendChild(dom.createElement('p'))
+          const setupLink = setupMessage.appendChild(dom.createElement('a'))
+          setupLink.href = options.newInstance.uri
+          setupLink.textContent = 'Choose the days that work for you.'
         })
         .catch(function (error) {
           complainIfBad(
             false,
-            'Error createing new scheduler at ' +
-              options.newInstance +
+            'Error creating new Scheduler at ' +
+              newBase +
               ': ' +
-              error
+              (error instanceof Error ? error.message : String(error))
           )
         })
     }
@@ -573,16 +597,22 @@ export const schedulePane = {
         // On gh-pages, the turtle will not load properly (bad mime type)
         // but we can trap it as being a non-editable server.
 
+        const ready = kb.any(subject, ns.sched('ready'))
         if (
-          !kb.updater.editable(detailsDoc.uri, kb) ||
+          (!ready && !kb.updater.editable(detailsDoc.uri, kb)) ||
           kb.holds(subject, ns.rdf('type'), ns.wf('TemplateInstance'))
         ) {
           // This is read-only example e.g. on github pages, etc
-          showBootstrap()
+          renderBootstrap({
+            dom,
+            container: naviMain,
+            appPathSegment,
+            initializeNewInstanceAtDestination,
+            initializeNewInstanceAtBase,
+            thisInstance
+          })
           return
         }
-
-        const ready = kb.any(subject, ns.sched('ready'))
 
         if (!ready) {
           showForms()
@@ -599,47 +629,6 @@ export const schedulePane = {
       login.ensureLoggedIn(signonContext).then(context => {
         me = context.me ?? null
         showAppropriateDisplay()
-      })
-    }
-
-    const showBootstrap = function showBootstrap () {
-      const div = clearElement(naviMain)
-      div.appendChild(
-        login.newAppInstance(
-          dom,
-          { noun: 'poll', appPathSegment },
-          function (workspace: string | null, newBase: string) {
-            return initializeNewInstanceInWorkspace(
-              sym(workspace || newBase)
-            )
-          }
-        )
-      )
-
-      div.appendChild(dom.createElement('hr')) // @@
-
-      const p = div.appendChild(dom.createElement('p'))
-      p.textContent =
-        'Where would you like to store the data for the poll?  ' +
-        'Give the URL of the directory where you would like the data stored.'
-      const baseField = div.appendChild(dom.createElement('input'))
-      baseField.setAttribute('type', 'text')
-      baseField.size = 80 // really a string
-      baseField.label = 'base URL'
-      baseField.autocomplete = 'on'
-
-      div.appendChild(dom.createElement('br')) // @@
-
-      const button = div.appendChild(dom.createElement('solid-ui-button'))
-      button.setAttribute('variant', 'primary')
-      button.setAttribute('type', 'button')
-      button.textContent = 'Start new poll at this URI'
-      button.addEventListener('click', function (_e) {
-        let newBase = baseField.value
-        if (newBase.slice(-1) !== '/') {
-          newBase += '/'
-        }
-        initializeNewInstanceAtBase(thisInstance, newBase)
       })
     }
 
@@ -663,8 +652,12 @@ export const schedulePane = {
       }
 
       const stepLabels = ['Event details', 'Time proposals', 'Invitees']
+      const onFormSaved = (ok: boolean, message: string) => {
+        complainIfBad(ok, message)
+        queueMicrotask(updatePreviewButtonState)
+      }
 
-      const asBoolean = function (term, fallback) {
+      const readRdfBoolean = function (term, fallback) {
         if (!term) return fallback
         const value = (term.value || '').toLowerCase()
         if (value === 'true' || value === '1') return true
@@ -672,37 +665,42 @@ export const schedulePane = {
         return fallback
       }
 
-      const scheduleHeader = dom.createElement('solid-panes-schedule-header') as
-        HTMLElement & { previewDisabled: boolean }
-      const share = new ScheduleShare()
+      const scheduleHeader = dom.createElement('solid-panes-schedule-header')
+      const share = dom.createElement('solid-panes-schedule-share')
       share.pollUrl = subject.uri
       const sections: HTMLElement[] = []
-      const detailsSection = new ScheduleDetails()
+      const detailsSection = dom.createElement(
+        'solid-panes-schedule-details'
+      )
       detailsSection.form = {
         subject,
-        definition: form1,
+        definition: eventDetailsFormDefinition,
         document: detailsDoc,
-        onError: complainIfBad,
+        onError: onFormSaved,
         onAllDayChange: saveAllDay
       }
       detailsSection.layout = div.closest<HTMLElement>('[data-layout]')?.dataset.layout ?? 'desktop'
-      detailsSection.allDay = asBoolean(kb.any(subject, ns.sched('allDay')), true)
-      const timeProposals = new ScheduleTimeProposals()
+      detailsSection.allDay = readRdfBoolean(kb.any(subject, ns.sched('allDay')), true)
+      const timeProposals = dom.createElement(
+        'solid-panes-schedule-time-proposals'
+      )
       const timeProposalForm: ScheduleTimeProposalsForm = {
         subject,
         allDayDefinition: sym(formsURI + '#AllDayForm2'),
         notAllDayDefinition: sym(formsURI + '#NotAllDayForm2'),
         document: detailsDoc,
-        onError: complainIfBad
+        onError: onFormSaved
       }
       timeProposals.form = timeProposalForm
       timeProposals.allDay = detailsSection.allDay
-      const invitees = new ScheduleInvitees()
+      const invitees = dom.createElement(
+        'solid-panes-schedule-invitees'
+      )
       invitees.form = {
         subject,
-        definition: form3,
+        definition: inviteesFormDefinition,
         document: detailsDoc,
-        onError: complainIfBad
+        onError: onFormSaved
       } satisfies ScheduleInviteesForm
       sections.push(
         styleEventDetailsSection(detailsSection),
@@ -712,7 +710,7 @@ export const schedulePane = {
 
       const refreshConditionalForms = function (pendingAllDayValue?: boolean) {
         const allDayValue = pendingAllDayValue ??
-            asBoolean(kb.any(subject, ns.sched('allDay')), true)
+            readRdfBoolean(kb.any(subject, ns.sched('allDay')), true)
         timeProposals.allDay = allDayValue
         styleTimeProposalFields(timeProposals, allDayValue)
       }
@@ -794,8 +792,7 @@ export const schedulePane = {
         }
       )
 
-      const navbarElement = dom.createElement('solid-panes-schedule-navbar') as
-          HTMLElement & { labels: string[] }
+      const navbarElement = dom.createElement('solid-panes-schedule-navbar')
       navbarElement.labels = stepLabels
       const setActiveSection = (index: number) => {
         share.hidden = index !== 0
@@ -824,8 +821,6 @@ export const schedulePane = {
       clearElement(naviLeft)
       clearElement(naviCenter)
       clearElement(naviRight)
-      // @@@  link config to results
-
       const insertables: Statement[] = []
       insertables.push(
         st(
@@ -848,7 +843,7 @@ export const schedulePane = {
       )
       insertables.push(
         st(subject, ns.sched('results'), resultsDoc, detailsDoc)
-      ) // @@ also link in results
+      )
 
       const validatePoll = function (): string | null {
         if (!(kb.anyValue(subject, ns.cal('summary')) || '').trim()) {
@@ -934,50 +929,23 @@ export const schedulePane = {
 
     // Read or create empty results file
     function getResults () {
-      fetcher.nowOrWhenFetched(resultsDoc.uri, undefined, (ok, body, response) => {
-        if (!ok) {
-          if (response?.status === 404) {
-            // /  Check explicitly for 404 error
-            updater.put(resultsDoc, [], 'text/turtle', function (
-              uri2,
-              ok,
-              message
-            ) {
-              if (ok) {
-                clearElement(naviMain)
-                showResults()
-              } else {
-                complainIfBad(
-                  ok,
-                  'FAILED to create results file at: ' +
-                    resultsDoc.uri +
-                    ' : ' +
-                    message
-                )
-                log.debug(
-                  'FAILED to craete results file at: ' +
-                    resultsDoc.uri +
-                    ' : ' +
-                    message
-                )
-              }
-            })
-          } else {
-            // Other error, not 404 -- do not try to overwite the file
-            complainIfBad(ok, 'FAILED to read results file: ' + body)
-          }
-        } else {
-          // Happy read
-          clearElement(naviMain)
-          showResults()
-        }
+      getScheduleResults({
+        resultsUri: resultsDoc.uri,
+        fetchResults: callback => fetcher.nowOrWhenFetched(resultsDoc.uri, undefined, callback),
+        createResults: callback => updater.put(resultsDoc, [], 'text/turtle', callback),
+        clearMain: () => clearElement(naviMain),
+        showResults,
+        complainIfBad,
+        logDebug: message => log.debug(message)
       })
     }
 
     function showResults () {
       removePreviewStateListeners()
       const instanceCreator = kb.any(subject, ns.foaf('maker'))
-      const pollResults = new SchedulePollResults()
+      const pollResults = dom.createElement(
+        'solid-panes-schedule-poll-results'
+      )
       pollResults.context = {
         dom,
         kb,
@@ -985,7 +953,8 @@ export const schedulePane = {
         subject,
         resultsDoc,
         possibleAvailabilities,
-        canEdit: !instanceCreator || !me || instanceCreator.sameTerm(me),
+        canEdit: Boolean(me && kb.updater.editable(detailsDoc.uri, kb) &&
+          (!instanceCreator || instanceCreator.sameTerm(me))),
         newInstanceButton,
         onEdit: () => {
           clearElement(naviMain)
