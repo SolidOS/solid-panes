@@ -15,6 +15,9 @@ export default class ScheduleHeader extends WebComponent {
   @property({ type: Boolean, attribute: 'preview-disabled', reflect: true })
   accessor previewDisabled = true
 
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
+
   private handlePreview = () => {
     this.dispatchEvent(new CustomEvent('solid-panes-schedule-preview', {
       bubbles: true,
@@ -33,13 +36,18 @@ export default class ScheduleHeader extends WebComponent {
           <p>Set up event details, propose times, and invite participants.</p>
         </div>
         <solid-ui-button
-          variant="secondary"
+          class="schedule-action-button"
+          variant=${this.layout === 'mobile' ? 'ghost' : 'secondary'}
           type="button"
           aria-label="Preview poll"
           ?disabled=${this.previewDisabled}
           @click=${this.handlePreview}>
-          <icon-lucide-eye slot="left-icon" aria-hidden="true"></icon-lucide-eye>
-          Preview poll
+          ${this.layout === 'desktop'
+            ? html`
+              <icon-lucide-eye slot="left-icon" aria-hidden="true"></icon-lucide-eye>
+              <span>Preview poll</span>
+            `
+            : html`<icon-lucide-eye slot="icon" aria-hidden="true"></icon-lucide-eye>`}
         </solid-ui-button>
       </header>
     `

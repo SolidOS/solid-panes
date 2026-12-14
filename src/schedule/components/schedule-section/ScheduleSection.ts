@@ -20,6 +20,9 @@ export default class ScheduleSection extends WebComponent {
   @property({ attribute: 'tab-id' })
   accessor tabId = ''
 
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
+
   connectedCallback () {
     super.connectedCallback()
     this.setAttribute('role', 'tabpanel')
@@ -76,12 +79,17 @@ export default class ScheduleSection extends WebComponent {
           ${this.addLabel
             ? html`
                 <solid-ui-button
-                  variant="tertiary"
+                  class="schedule-section__add-button"
+                  variant=${this.layout === 'mobile' ? 'ghost' : 'tertiary'}
                   type="button"
                   aria-label=${this.addAriaLabel}
                   @click=${this.handleAdd}>
-                  <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
-                  ${this.addLabel}
+                  ${this.layout === 'mobile'
+                    ? html`<icon-lucide-plus slot="icon" aria-hidden="true"></icon-lucide-plus>`
+                    : html`
+                      <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
+                      ${this.addLabel}
+                    `}
                 </solid-ui-button>
               `
             : ''}

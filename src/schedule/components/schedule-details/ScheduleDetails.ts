@@ -29,7 +29,7 @@ export default class ScheduleDetails extends WebComponent {
   accessor form: ScheduleDetailsForm | undefined
 
   @property({ reflect: true })
-  accessor layout = 'desktop'
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
 
   @property({ type: Boolean, attribute: 'all-day', reflect: true })
   accessor allDay = true
@@ -138,19 +138,10 @@ export default class ScheduleDetails extends WebComponent {
     })
   }
 
-  private addAuthorLabels = (authors: HTMLElement) => {
-    if (authors.querySelector('.schedule-pane__author-labels')) return
-    const labels = this.ownerDocument.createElement('div')
-    labels.className = 'schedule-pane__author-labels'
-    labels.innerHTML = '<span>Name</span><span>Email</span>'
-    authors.prepend(labels)
-  }
-
   private observeAuthors () {
     this.authorsObserver?.disconnect()
     const authors = this.renderRoot.querySelector<HTMLElement>('.author-fields')
     if (!authors) return
-    this.addAuthorLabels(authors)
     this.labelAuthors()
     this.authorsObserver ??= new MutationObserver(() => {
       this.labelAuthors()
@@ -232,12 +223,17 @@ export default class ScheduleDetails extends WebComponent {
             Event authors
           </h4>
           <solid-ui-button
-            variant="tertiary"
+            class="schedule-details__add-author"
+            variant=${this.layout === 'mobile' ? 'ghost' : 'tertiary'}
             type="button"
             aria-label="Add more authors"
             @click=${this.addAuthor}>
-            <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
-            Add more
+            ${this.layout === 'mobile'
+              ? html`<icon-lucide-plus slot="icon" aria-hidden="true"></icon-lucide-plus>`
+              : html`
+                <icon-lucide-plus slot="left-icon" aria-hidden="true"></icon-lucide-plus>
+                Add more
+              `}
           </solid-ui-button>
         </header>
         ${this.renderField('eventAuthor', 'author-fields')}

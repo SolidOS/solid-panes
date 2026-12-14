@@ -5,6 +5,7 @@ import 'solid-ui/components/dialog-content'
 import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/error-state'
 import '~icons/lucide/x'
+import '~icons/lucide/plus'
 import { authn, solidLogicSingleton } from 'solid-logic'
 import { icons, ns, login, log } from 'solid-ui'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
@@ -130,7 +131,7 @@ function styleInviteeFields (slide: ScheduleInvitees): HTMLElement {
 function styleEventDetailsSection (details: ScheduleDetails): HTMLElement {
   const section = details.ownerDocument.createElement('solid-panes-schedule-section')
   section.setAttribute('title', 'Event details')
-  section.setAttribute('description', 'Give participants the basic information about this event.')
+  section.setAttribute('description', 'Add the details about your event.')
   section.setAttribute('icon', 'square-dashed-text')
   section.appendChild(details)
   return section
@@ -466,13 +467,19 @@ export const schedulePane = {
     // Viral growth path: user of app decides to make another instance
     //
 
-    const newInstanceButton = function () {
+    const newInstanceButton = function (layout: 'desktop' | 'mobile' = 'desktop') {
       const wrapper = dom.createElement('div')
       const trigger = dom.createElement('solid-ui-button')
-      trigger.setAttribute('variant', 'primary')
+      trigger.setAttribute('variant', layout === 'mobile' ? 'ghost' : 'primary')
       trigger.setAttribute('type', 'button')
       trigger.setAttribute('aria-label', 'Make new Scheduler')
-      trigger.textContent = 'Make new Scheduler'
+      trigger.setAttribute('title', 'Make new Scheduler')
+      trigger.classList.add('schedule-action-button')
+      const plusIcon = dom.createElement('icon-lucide-plus')
+      plusIcon.setAttribute('slot', 'left-icon')
+      plusIcon.setAttribute('aria-hidden', 'true')
+      trigger.appendChild(plusIcon)
+      if (layout === 'desktop') trigger.append('Make new Scheduler')
       trigger.addEventListener('click', () => {
         const dialog = dom.createElement('solid-ui-dialog')
         dialog.setAttribute('title', 'Make new Scheduler')
@@ -667,6 +674,11 @@ export const schedulePane = {
 
       const scheduleHeader = dom.createElement('solid-panes-schedule-header')
       const share = dom.createElement('solid-panes-schedule-share')
+      const layout = div.closest<HTMLElement>('[data-layout]')?.dataset.layout === 'mobile'
+        ? 'mobile'
+        : 'desktop'
+      scheduleHeader.layout = layout
+      share.layout = layout
       share.pollUrl = subject.uri
       const sections: HTMLElement[] = []
       const detailsSection = dom.createElement(
@@ -679,7 +691,7 @@ export const schedulePane = {
         onError: onFormSaved,
         onAllDayChange: saveAllDay
       }
-      detailsSection.layout = div.closest<HTMLElement>('[data-layout]')?.dataset.layout ?? 'desktop'
+      detailsSection.layout = layout
       detailsSection.allDay = readRdfBoolean(kb.any(subject, ns.sched('allDay')), true)
       const timeProposals = dom.createElement(
         'solid-panes-schedule-time-proposals'
@@ -693,6 +705,7 @@ export const schedulePane = {
       }
       timeProposals.form = timeProposalForm
       timeProposals.allDay = detailsSection.allDay
+      timeProposals.layout = layout
       const invitees = dom.createElement(
         'solid-panes-schedule-invitees'
       )
@@ -702,6 +715,7 @@ export const schedulePane = {
         document: detailsDoc,
         onError: onFormSaved
       } satisfies ScheduleInviteesForm
+      invitees.layout = layout
       sections.push(
         styleEventDetailsSection(detailsSection),
         styleTimeProposalFields(timeProposals, detailsSection.allDay),
@@ -794,15 +808,18 @@ export const schedulePane = {
 
       const navbarElement = dom.createElement('solid-panes-schedule-navbar')
       navbarElement.labels = stepLabels
+      navbarElement.layout = layout
       const setActiveSection = (index: number) => {
         share.hidden = index !== 0
         sections.forEach((section, sectionIndex) => {
           const scheduleSection = section as HTMLElement & {
             active: boolean
             tabId: string
+            layout: 'desktop' | 'mobile'
           }
           scheduleSection.active = sectionIndex === index
           scheduleSection.tabId = `schedule-navbar-tab-${sectionIndex}`
+          scheduleSection.layout = layout
         })
       }
       setActiveSection(0)
@@ -944,9 +961,11 @@ export const schedulePane = {
     function showResults () {
       removePreviewStateListeners()
       const instanceCreator = kb.any(subject, ns.foaf('maker'))
+      const environment = (context.environment ?? {}) as Partial<RenderEnvironment>
       const pollResults = dom.createElement(
         'solid-panes-schedule-poll-results'
       )
+      pollResults.layout = environment.layout ?? 'desktop'
       pollResults.context = {
         dom,
         kb,

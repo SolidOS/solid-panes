@@ -23,6 +23,9 @@ export default class ScheduleTimeProposals extends WebComponent {
   @property({ attribute: false })
   accessor form: ScheduleTimeProposalsForm | undefined
 
+  @property({ reflect: true })
+  accessor layout: 'desktop' | 'mobile' = 'desktop'
+
   @property({ type: Boolean, attribute: 'all-day', reflect: true })
   accessor allDay = true
 
@@ -68,10 +71,6 @@ export default class ScheduleTimeProposals extends WebComponent {
         this.form.document,
         this.form.onError
       )
-      const label = this.ownerDocument.createElement('div')
-      label.className = 'schedule-pane__time-proposals-label'
-      label.textContent = this.allDay ? 'Date' : 'Date and time'
-      form.insertBefore(label, form.firstChild)
       form.classList.add('schedule-pane__time-proposals-form')
       this.observeForm(container)
       const generatedAdd = container.querySelector(

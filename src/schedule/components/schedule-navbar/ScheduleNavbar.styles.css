@@ -22,6 +22,14 @@
     cursor: pointer;
   }
 
+  button > icon-lucide-calendar-days,
+  button > icon-lucide-square-dashed-text,
+  button > icon-lucide-user-round-plus {
+    display: none;
+    width: 20px;
+    height: 20px;
+  }
+
   button[aria-selected='true'],
   button:hover,
   button:active,
@@ -37,9 +45,70 @@
   }
 
   @media (max-width: 768px) {
-    button {
-      flex: 0 0 auto;
-      padding: 10px 16px;
+    nav {
+      overflow-x: hidden;
     }
+
+    button {
+      display: flex;
+      align-items: center;
+      flex: 1 1 0;
+      justify-content: center;
+      min-width: 48px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    button > icon-lucide-calendar-days,
+    button > icon-lucide-square-dashed-text,
+    button > icon-lucide-user-round-plus {
+      display: block;
+    }
+
+    .schedule-navbar__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+}
+
+:host([layout='mobile']) {
+  nav {
+    overflow-x: hidden;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 48px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+
+  button > icon-lucide-calendar-days,
+  button > icon-lucide-square-dashed-text,
+  button > icon-lucide-user-round-plus {
+    display: block;
+  }
+
+  .schedule-navbar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }
