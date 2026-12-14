@@ -1,0 +1,165 @@
+solid-ui-dialog-header h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.schedule-workspace-picker {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.schedule-workspace-picker input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+.schedule-workspace-picker-input {
+  max-width: 600px;
+}
+
+.schedule-workspace-picker .schedule-workspace-name {
+  width: max-content;
+  max-width: 100%;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker {
+  width: 100%;
+  font-size: var(--solid-ui-font-size-md, 1rem);
+  line-height: 1.5;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker table {
+  width: 100%;
+  border-spacing: 0 8px !important;
+  table-layout: fixed;
+  display: block;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker tbody,
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker tr {
+  display: block;
+  width: 100%;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker td {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker .schedule-workspace-name {
+  width: max-content;
+  max-width: 100%;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker input {
+  width: 100%;
+  max-width: 100%;
+  min-height: 42px;
+  font-size: var(--solid-ui-font-size-md, 1rem);
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  max-width: 100%;
+  font-size: var(--solid-ui-font-size-md, 1rem);
+  line-height: 1.25;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker td > div > button {
+  display: inline-flex;
+  width: calc(50% - 8px);
+  margin: 8px 4px 0;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+div.schedule-pane[data-layout='mobile'] .schedule-workspace-picker button:has(> img) {
+  display: inline-flex !important;
+  width: calc(50% - 8px) !important;
+  margin: 8px 4px 0 !important;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+  .schedule-workspace-picker {
+    width: 100%;
+    font-size: var(--solid-ui-font-size-md, 1rem);
+    line-height: 1.5;
+  }
+
+  .schedule-workspace-picker table {
+    width: 100%;
+    border-spacing: 0 8px !important;
+    table-layout: fixed;
+    display: block;
+  }
+
+  .schedule-workspace-picker tbody,
+  .schedule-workspace-picker tr {
+    display: block;
+    width: 100%;
+  }
+
+  .schedule-workspace-picker td {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .schedule-workspace-picker .schedule-workspace-name {
+    width: max-content;
+    max-width: 100%;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+
+  .schedule-workspace-picker input {
+    width: 100%;
+    max-width: 100%;
+    min-height: 42px;
+    font-size: var(--solid-ui-font-size-md, 1rem);
+  }
+
+  .schedule-workspace-picker button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    max-width: 100%;
+    font-size: var(--solid-ui-font-size-md, 1rem);
+    line-height: 1.25;
+  }
+
+  .schedule-workspace-picker td > div > button {
+    display: inline-flex;
+    width: calc(50% - 8px);
+    margin: 8px 4px 0;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+  }
+
+  .schedule-workspace-picker button:has(> img) {
+    display: inline-flex !important;
+    width: calc(50% - 8px) !important;
+    margin: 8px 4px 0 !important;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+  }
+}

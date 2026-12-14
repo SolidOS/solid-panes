@@ -1,10 +1,6 @@
 /*   Scheduler Pane    */
 import 'solid-ui/components/button'
-import 'solid-ui/components/dialog'
-import 'solid-ui/components/dialog-content'
-import 'solid-ui/components/dialog-header'
 import 'solid-ui/components/error-state'
-import '~icons/lucide/x'
 import '~icons/lucide/plus'
 import { authn, solidLogicSingleton } from 'solid-logic'
 import { icons, ns, login, log } from 'solid-ui'
@@ -30,6 +26,7 @@ import type ScheduleDetails from './components/schedule-details'
 import type ScheduleShare from './components/schedule-share'
 import formText from './formsForSchedule.ttl'
 import { getScheduleResults, showBootstrap as renderBootstrap } from './helpers'
+import { showWorkspaceDialog } from './workspaceDialog'
 import './schedulePane.css'
 import '../styles/utilities.css'
 
@@ -481,45 +478,11 @@ export const schedulePane = {
       trigger.appendChild(plusIcon)
       if (layout === 'desktop') trigger.append('Make new Scheduler')
       trigger.addEventListener('click', () => {
-        const dialog = dom.createElement('solid-ui-dialog')
-        dialog.setAttribute('title', 'Make new Scheduler')
-
-        const closeDialog = () => {
-          const nativeDialog = dialog.shadowRoot?.querySelector('dialog')
-          if (nativeDialog?.open) nativeDialog.close()
-          dialog.remove()
-        }
-
-        const header = dom.createElement('solid-ui-dialog-header')
-        header.setAttribute('slot', 'header')
-        const heading = dom.createElement('h2')
-        heading.textContent = 'Make new Scheduler'
-        const close = dom.createElement('solid-ui-button')
-        close.setAttribute('variant', 'ghost')
-        close.setAttribute('type', 'button')
-        close.setAttribute('aria-label', 'Close Make new Scheduler dialog')
-        const closeIcon = dom.createElement('icon-lucide-x')
-        closeIcon.setAttribute('slot', 'icon')
-        close.appendChild(closeIcon)
-        close.addEventListener('click', closeDialog)
-        header.append(heading, close)
-
-        const content = dom.createElement('solid-ui-dialog-content')
-        const workspacePicker = login.selectWorkspace(
+        showWorkspaceDialog({
           dom,
-          { noun: 'scheduler', appPathSegment },
-          (workspace: string | null, newBase: string) => {
-            closeDialog()
-            return initializeNewInstanceAtDestination(
-              sym(workspace || newBase),
-              true
-            )
-          }
-        )
-        content.appendChild(workspacePicker)
-
-        dialog.append(header, content)
-        dom.body.appendChild(dialog)
+          appPathSegment,
+          initializeNewInstanceAtDestination
+        })
       })
       wrapper.appendChild(trigger)
       return wrapper
