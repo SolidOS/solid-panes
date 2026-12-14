@@ -165,13 +165,13 @@ export default class ScheduleShare extends WebComponent {
           <solid-ui-dialog-footer slot="footer">
             <solid-ui-button variant="secondary" type="button" @click=${() => this.copy(this.invitationText, 'Invitation text')}>
               <icon-lucide-copy slot="left-icon" aria-hidden="true"></icon-lucide-copy>
-              Copy invitation text
+              ${this.layout === 'mobile' ? 'Copy invite' : 'Copy invitation text'}
             </solid-ui-button>
             ${this.mailto
               ? html`
                 <solid-ui-button variant="primary" type="button" @click=${this.openEmail}>
                   <icon-lucide-mail slot="left-icon" aria-hidden="true"></icon-lucide-mail>
-                  Open email app
+                  ${this.layout === 'mobile' ? 'Open email' : 'Open email app'}
                 </solid-ui-button>
               `
               : nothing}
