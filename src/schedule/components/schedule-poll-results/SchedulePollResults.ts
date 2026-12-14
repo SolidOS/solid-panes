@@ -67,6 +67,7 @@ export default class SchedulePollResults extends WebComponent {
   private clearContent () {
     const matrixContainer = this.matrixContainer
     if (matrixContainer) while (matrixContainer.firstChild) matrixContainer.removeChild(matrixContainer.firstChild)
+    this.renderRoot.querySelector('.schedule-poll-results__option-cards-container')?.replaceChildren()
     return matrixContainer
   }
 
@@ -474,12 +475,21 @@ export default class SchedulePollResults extends WebComponent {
       if (!this.isConnected || this.context !== context) return
       const me = loginContext.me
       if (!me) return
-      // The profile email is needed to merge the logged-in user with their invitee row.
-      try {
-        await kb.fetcher.load(me.doc())
-      } catch (error) {
-        log.debug('Could not load profile for poll consolidation: ' + (error instanceof Error ? error.message : String(error)))
-      }
+      // Load profile emails before merging invitees with response authors.
+      const responseAuthors = kb.each(invitation, ns.sched('response'))
+        .map(response => kb.any(response as NamedNode, ns.dc('author')))
+        .filter((author): author is NamedNode => author?.termType === 'NamedNode')
+      const profileDocs = [...new Map(
+        [me, ...responseAuthors].map(person => [person.doc().uri, person.doc()] as const)
+      ).values()]
+      const fetcher = kb.fetcher
+      await Promise.all(profileDocs.map(async profileDoc => {
+        try {
+          await fetcher.load(profileDoc)
+        } catch (error) {
+          log.debug('Could not load profile for poll consolidation: ' + (error instanceof Error ? error.message : String(error)))
+        }
+      }))
       if (!this.isConnected || this.context !== context) return
       this.displayMatrix(dataPointForNT, possibleTimes, me)
     } catch (error) {

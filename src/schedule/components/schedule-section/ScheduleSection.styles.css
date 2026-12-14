@@ -47,7 +47,7 @@
   p {
     grid-column: 2;
     margin: 0;
-    color: var(--solid-ui-color-gray-400, #99a1af);
+    color: var(--solid-ui-color-gray-500, #667085);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
