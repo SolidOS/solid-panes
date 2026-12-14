@@ -60,6 +60,8 @@ export default class ScheduleSection extends WebComponent {
   updated () {
     this.toggleAttribute('hidden', !this.active)
     this.setAttribute('aria-label', this.title)
+    if (this.tabId) this.setAttribute('aria-labelledby', this.tabId)
+    else this.removeAttribute('aria-labelledby')
   }
 
   render () {
