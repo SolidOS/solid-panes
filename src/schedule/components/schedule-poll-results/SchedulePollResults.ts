@@ -56,6 +56,8 @@ export default class SchedulePollResults extends WebComponent {
   @property({ reflect: true })
   accessor layout: 'desktop' | 'mobile' = 'desktop'
 
+  private renderQueue: Promise<void> = Promise.resolve()
+
   private get headerContent () {
     return this.renderRoot.querySelector<HTMLElement>('.schedule-poll-results__heading')
   }
@@ -96,6 +98,7 @@ export default class SchedulePollResults extends WebComponent {
     const refreshButton = dom.createElement('solid-ui-button')
     refreshButton.setAttribute('variant', 'ghost')
     refreshButton.setAttribute('type', 'button')
+    refreshButton.setAttribute('disabled', '')
     refreshButton.setAttribute('aria-label', 'Refresh responses')
     refreshButton.setAttribute('title', 'Refresh responses')
     const refreshIcon = dom.createElement('icon-lucide-refresh-cw')
@@ -110,8 +113,7 @@ export default class SchedulePollResults extends WebComponent {
           context.onError(false, 'Could not refresh responses: ' + body)
           return
         }
-        this.renderPoll()
-        refreshButton.removeAttribute('disabled')
+        void this.renderPoll().finally(() => refreshButton.removeAttribute('disabled'))
       })
     })
     this.renderRoot.querySelector('.schedule-poll-results__availability-actions')?.appendChild(refreshButton)
@@ -388,18 +390,27 @@ export default class SchedulePollResults extends WebComponent {
     }
     if (!insertables.length) {
       renderResponseMatrix()
+      refreshButton.removeAttribute('disabled')
       return
     }
     updater.update([], insertables, (uri, success, errorBody) => {
       if (!success) {
+        refreshButton.removeAttribute('disabled')
         context.onError(false, errorBody || 'Could not save poll responses.')
         return
       }
       renderResponseMatrix()
+      refreshButton.removeAttribute('disabled')
     })
   }
 
-  private async renderPoll () {
+  private renderPoll (): Promise<void> {
+    const render = this.renderQueue.then(() => this.renderPollInternal())
+    this.renderQueue = render.catch(() => {})
+    return render
+  }
+
+  private async renderPollInternal () {
     const context = this.context
     const content = this.clearContent()
     if (!context || !content) return

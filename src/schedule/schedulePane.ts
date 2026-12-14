@@ -765,8 +765,11 @@ export const schedulePane = {
         (event: Event) => {
           const value = (event as CustomEvent<{ value: boolean }>).detail.value
           refreshConditionalForms(value)
-          updatePreviewButtonState()
         }
+      )
+      detailsSection.addEventListener(
+        'solid-panes-schedule-all-day-save-complete',
+        () => updatePreviewButtonState()
       )
 
       const navbarElement = dom.createElement('solid-panes-schedule-navbar')

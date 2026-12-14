@@ -21,6 +21,10 @@ export type ScheduleAllDayChangeDetail = {
   value: boolean
 }
 
+export type ScheduleAllDaySaveCompleteDetail = ScheduleAllDayChangeDetail & {
+  saved: boolean
+}
+
 @customElement('solid-panes-schedule-details')
 export default class ScheduleDetails extends WebComponent {
   static styles = styles
@@ -186,6 +190,15 @@ export default class ScheduleDetails extends WebComponent {
       form.onError(false, error instanceof Error ? error.message : String(error))
     } finally {
       this.savingAllDay = false
+      await this.updateComplete
+      this.dispatchEvent(new CustomEvent<ScheduleAllDaySaveCompleteDetail>(
+        'solid-panes-schedule-all-day-save-complete',
+        {
+          bubbles: true,
+          composed: true,
+          detail: { value: this.allDay, saved: this.allDay === nextValue }
+        }
+      ))
     }
   }
 

@@ -159,6 +159,10 @@ describe('ScheduleDetails', () => {
     const { details, button } = await createDetails(save)
     const changed = vi.fn()
     details.addEventListener('solid-panes-schedule-all-day-change', changed)
+    let saveCompletedAfterRender = false
+    details.addEventListener('solid-panes-schedule-all-day-save-complete', () => {
+      saveCompletedAfterRender = !button.disabled
+    })
     button.click()
     await details.updateComplete
     expect(button).toBeDisabled()
@@ -171,12 +175,18 @@ describe('ScheduleDetails', () => {
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce())
     expect(details.allDay).toBe(false)
     expect(button).not.toBeDisabled()
+    expect(saveCompletedAfterRender).toBe(true)
   })
 
   it('preserves the saved mode and reports failed saves', async () => {
     const { details, button } = await createDetails(vi.fn().mockRejectedValue(new Error('Save failed')))
     const changed = vi.fn()
     details.addEventListener('solid-panes-schedule-all-day-change', changed)
+    let saveCompletedDetail: { value: boolean; saved: boolean } | undefined
+    details.addEventListener('solid-panes-schedule-all-day-save-complete', event => {
+      saveCompletedDetail = (event as CustomEvent<{ value: boolean; saved: boolean }>).detail
+      expect(button).not.toBeDisabled()
+    })
     button.click()
     await vi.waitFor(() => expect(details.form?.onError).toHaveBeenCalledWith(false, 'Save failed'))
     await details.updateComplete
@@ -184,5 +194,6 @@ describe('ScheduleDetails', () => {
     expect(button).toHaveAttribute('aria-pressed', 'true')
     expect(button).not.toBeDisabled()
     expect(changed).not.toHaveBeenCalled()
+    expect(saveCompletedDetail).toEqual({ value: true, saved: false })
   })
 })
