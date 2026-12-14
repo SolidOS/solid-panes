@@ -59,6 +59,21 @@ describe('ScheduleDetails', () => {
     vi.resetAllMocks()
   })
 
+  it('renders the authors Add more action as an icon-only ghost button on mobile', async () => {
+    const { details } = await createDetails()
+    const add = () => details.shadowRoot?.querySelector<HTMLElement>('solid-ui-button[aria-label="Add more authors"]')
+
+    expect(add()).toHaveAttribute('variant', 'tertiary')
+    expect(add()).toHaveTextContent('Add more')
+
+    details.layout = 'mobile'
+    await details.updateComplete
+
+    expect(add()).toHaveAttribute('variant', 'ghost')
+    expect(add()?.textContent?.trim()).toBe('')
+    expect(add()?.querySelector('icon-lucide-plus')).toHaveAttribute('slot', 'icon')
+  })
+
   it('refreshes only the duration form when All Day changes, preserving field edits', async () => {
     const { details, button } = await createDetails()
     const title = details.shadowRoot?.querySelector<HTMLInputElement>('.summary input')

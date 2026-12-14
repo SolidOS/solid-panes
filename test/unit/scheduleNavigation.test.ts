@@ -90,6 +90,7 @@ describe('schedule setup navigation', () => {
     expect(details?.shadowRoot?.querySelector('slot')).toBeNull()
     expect(sections()[0].shadowRoot?.querySelectorAll('header')).toHaveLength(1)
     expect(sections()[0].shadowRoot?.querySelector('h3')).toHaveTextContent('Event details')
+    expect(sections()[0].shadowRoot?.querySelector('p')).toHaveTextContent('Add the details about your event.')
     expect(sections()[0].shadowRoot?.querySelector('h3')?.parentElement).toBe(
       sections()[0].shadowRoot?.querySelector('p')?.parentElement
     )
@@ -202,7 +203,7 @@ describe('schedule setup navigation', () => {
     document.body.appendChild(pane)
     const proposals = () => pane.querySelector('solid-panes-schedule-time-proposals')?.shadowRoot
     await vi.waitFor(() => expect(proposals()?.querySelector('input')).toHaveAttribute('aria-label', 'AllDayForm2'))
-    expect(proposals()?.querySelector('.schedule-pane__time-proposals-label')).toHaveTextContent('Date')
+    expect(proposals()?.querySelector('.schedule-pane__time-proposals-label')).toBeNull()
     const timeProposals = proposals()?.querySelector('.schedule-pane__time-proposals-form')
     expect(timeProposals).toBeTruthy()
     expect(timeProposals?.querySelector('.schedule-pane__time-proposal')).toBeTruthy()
@@ -613,6 +614,15 @@ describe('schedule setup navigation', () => {
     await vi.waitFor(() => expect(poll.shadowRoot?.querySelectorAll('[aria-label="Refresh responses"]')).toHaveLength(1))
     const content = poll.shadowRoot?.querySelector('.schedule-poll-results__content')
     expect(content?.previousElementSibling).toHaveClass('schedule-poll-results__header')
+    const newInstanceButton = vi.fn(() => document.createElement('button'))
+    poll.context = { ...poll.context, canEdit: true, newInstanceButton }
+    poll.layout = 'mobile'
+    await vi.waitFor(() => expect(poll.shadowRoot?.querySelector('[aria-label="Edit poll"]')).toHaveAttribute('variant', 'ghost'))
+    const editButton = poll.shadowRoot?.querySelector('[aria-label="Edit poll"]')
+    expect(editButton?.textContent?.trim()).toBe('')
+    expect(editButton?.querySelector('icon-lucide-square-pen')).toHaveAttribute('slot', 'icon')
+    expect(newInstanceButton).toHaveBeenLastCalledWith('mobile')
+    expect(poll.shadowRoot?.querySelectorAll('.schedule-poll-results__actions [aria-label="Edit poll"]')).toHaveLength(1)
   })
 
   it('opens results only once per click after repeatedly editing the poll', async () => {
@@ -683,6 +693,8 @@ describe('schedule setup navigation', () => {
     const laterOption = sym(subject.doc().uri + '#later-option')
     const time = literal('2026-12-12T10:30:00', ns.xsd('dateTime'))
     const me = sym('https://pod.example/profile#me')
+    store.add(subject, ns.sched('allDay'), literal('false'), subject.doc())
+    store.add(subject, ns.sched('durationInMinutes'), literal('30'), subject.doc())
     store.add(subject, ns.sched('option'), laterOption, subject.doc())
     store.add(laterOption, ns.cal('dtstart'), literal('2026-12-14T10:30:00', ns.xsd('dateTime')), subject.doc())
     store.add(subject, ns.sched('option'), option, subject.doc())
@@ -713,13 +725,16 @@ describe('schedule setup navigation', () => {
     })
     expect(combobox).toHaveAttribute('placeholder', 'Select your availability')
     expect(combobox).toHaveAttribute('aria-label', 'Select your availability')
+    const pollHeader = poll.shadowRoot?.querySelector('header')
+    expect(pollHeader).toHaveTextContent('30 minutes')
+    expect(pollHeader).not.toHaveTextContent(/\b\d+\s+(?:options?|people|person)\b/i)
     expect(poll.shadowRoot?.querySelector('.schedule-poll-results__matrix-date')).toHaveTextContent('10:30 AM')
     expect(poll.shadowRoot?.querySelectorAll('.schedule-poll-results__matrix-date')[0]).toHaveTextContent('Dec 12')
     expect(poll.shadowRoot?.querySelectorAll('.schedule-poll-results__matrix-date')[1]).toHaveTextContent('Dec 14')
     expect(poll.shadowRoot?.querySelector('.schedule-poll-results__person-avatar')).toHaveTextContent('S')
     expect(poll.shadowRoot?.querySelector('.schedule-poll-results__person-name')).toHaveTextContent('Sharon')
     expect(poll.shadowRoot?.querySelector('.schedule-poll-results__person-email')).toHaveTextContent('sharon@example.test')
-    expect(poll.shadowRoot?.querySelectorAll('solid-ui-combobox')).toHaveLength(2)
+    expect(poll.shadowRoot?.querySelectorAll('.schedule-poll-results__response-matrix solid-ui-combobox')).toHaveLength(2)
     await (combobox as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete
     const comboboxInput = combobox.shadowRoot?.querySelector<HTMLInputElement>('input')
     expect(combobox.querySelectorAll('solid-ui-combobox-option')).toHaveLength(2)
@@ -729,6 +744,66 @@ describe('schedule setup navigation', () => {
     comboboxInput?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     await vi.waitFor(() => expect(comboboxInput).toHaveAttribute('aria-expanded', 'true'))
     expect(combobox.shadowRoot?.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
+  it('renders mobile option cards with response chips and syncs availability with the table', async () => {
+    const store = graph()
+    store.fetcher = new Fetcher(store)
+    store.updater = new UpdateManager(store)
+    const subject = sym('https://pod.example/poll/details.ttl#event')
+    const resultsDoc = sym('https://pod.example/poll/results.ttl')
+    const option = sym(subject.doc().uri + '#option')
+    const time = literal('2026-12-12T10:30:00', ns.xsd('dateTime'))
+    const me = sym('https://pod.example/profile#me')
+    const guest = sym('https://guest.example/profile#me')
+    const silent = sym('https://silent.example/profile#me')
+    const guestResponse = sym(resultsDoc.uri + '#guest')
+    const guestCell = sym(resultsDoc.uri + '#guest-cell')
+    store.add(subject, ns.sched('option'), option, subject.doc())
+    store.add(option, ns.cal('dtstart'), time, subject.doc())
+    store.add(subject, ns.sched('invitee'), silent, subject.doc())
+    store.add(silent, ns.foaf('mbox'), sym('mailto:silent@example.test'), subject.doc())
+    store.add(guest, ns.foaf('name'), literal('Guest'), guest.doc())
+    store.add(subject, ns.sched('response'), guestResponse, resultsDoc)
+    store.add(guestResponse, ns.dc('author'), guest, resultsDoc)
+    store.add(guestResponse, ns.sched('cell'), guestCell, resultsDoc)
+    store.add(guestCell, ns.cal('dtstart'), time, resultsDoc)
+    store.add(guestCell, ns.sched('availabilty'), ns.sched('Yes'), resultsDoc)
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, onFetched) => onFetched?.(true, ''))
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, onUpdated) => onUpdated?.('', true, ''))
+    vi.mocked(login.ensureLoggedIn).mockImplementation(async context => ({ ...context, me }))
+    const poll = new SchedulePollResults()
+    poll.layout = 'mobile'
+    poll.context = {
+      dom: document,
+      kb: store,
+      invitation: subject,
+      subject,
+      resultsDoc,
+      possibleAvailabilities: [ns.sched('Yes'), ns.sched('No')],
+      canEdit: false,
+      newInstanceButton: () => document.createElement('button'),
+      onEdit: vi.fn(),
+      onError: vi.fn()
+    }
+    document.body.appendChild(poll)
+    const card = await vi.waitFor(() => {
+      const element = poll.shadowRoot?.querySelector('.schedule-poll-results__option-card')
+      if (!element) throw new Error('Option card is missing')
+      return element
+    })
+    expect(poll).toHaveAttribute('layout', 'mobile')
+    expect(card.querySelector('h3')).toHaveTextContent('Option 1')
+    const chips = [...card.querySelectorAll<HTMLElement>('.schedule-poll-results__availability-chip')]
+    expect(chips.map(chip => [chip.dataset.availability, chip.textContent])).toEqual(expect.arrayContaining([
+      ['yes', expect.stringMatching(/yes/i)],
+      ['none', 'No response']
+    ]))
+    const cardSelect = card.querySelector<HTMLElement & { value: string }>('solid-ui-combobox')
+    const tableSelect = poll.shadowRoot?.querySelector<HTMLElement & { value: string }>('.schedule-poll-results__response-matrix solid-ui-combobox')
+    expect(cardSelect).toHaveAttribute('aria-label', expect.stringContaining('Your availability for option 1'))
+    cardSelect?.dispatchEvent(new CustomEvent('change', { detail: { option: { value: ns.sched('No').uri } } }))
+    expect(tableSelect?.value).toBe(ns.sched('No').uri)
   })
 
   it('does not create an anonymous response or ask for a respondent name', async () => {
