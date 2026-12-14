@@ -23,6 +23,12 @@ export default class ScheduleInvitees extends WebComponent {
 
   private formObserver?: MutationObserver
 
+  connectedCallback () {
+    super.connectedCallback()
+    const container = this.renderRoot.querySelector<HTMLElement>('div')
+    if (container) this.observeForm(container)
+  }
+
   disconnectedCallback () {
     this.formObserver?.disconnect()
     this.formObserver = undefined

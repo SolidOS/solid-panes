@@ -128,10 +128,10 @@ export default class SchedulePollResults extends WebComponent {
     )
     const respondents = [...new Map(
       [
-        ...responseAuthors,
         ...kb.each(invitation, ns.sched('invitee'))
           .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
           .filter(invitee => !isMe(invitee)),
+        ...responseAuthors,
         me
       ].map(respondent => [
         normalizeEmail(respondent) || respondent.toNT(),
@@ -216,7 +216,11 @@ export default class SchedulePollResults extends WebComponent {
             combobox.disabled = true
             updater.update(deletes, [st(cellSubject, ns.sched('availabilty'), sym(selectedValue), resultsDoc)], (_uri, success, errorBody) => {
               combobox.disabled = false
-              if (!success) context.onError(false, errorBody || 'Could not save availability.')
+              if (!success) {
+                const savedAvailability = kb.any(cellSubject, ns.sched('availabilty'), null, resultsDoc)
+                combobox.value = savedAvailability?.termType === 'NamedNode' ? savedAvailability.value : ''
+                context.onError(false, errorBody || 'Could not save availability.')
+              }
             })
           })
           cell.appendChild(combobox)
@@ -351,8 +355,10 @@ export default class SchedulePollResults extends WebComponent {
         return email?.value ? email.value.replace(/^mailto:/, '') : undefined
       })
       .filter((name): name is string => typeof name === 'string' && !/^id\d+$/.test(name))
-    const duration = kb.any(subject, ns.sched('durationInDays')) || kb.any(subject, ns.sched('durationInMinutes'))
-    const durationUnit = kb.any(subject, ns.sched('durationInDays')) ? 'day' : 'minute'
+    const allDayValue = kb.anyValue(subject, ns.sched('allDay'))?.toLowerCase()
+    const allDay = allDayValue !== 'false' && allDayValue !== '0'
+    const duration = kb.any(subject, ns.sched(allDay ? 'durationInDays' : 'durationInMinutes'))
+    const durationUnit = allDay ? 'day' : 'minute'
     const optionCount = kb.each(subject, ns.sched('option')).length
     const peopleCount = kb.each(invitation, ns.sched('response')).length
     if (heading) {

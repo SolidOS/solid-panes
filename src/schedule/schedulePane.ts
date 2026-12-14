@@ -871,12 +871,13 @@ export const schedulePane = {
         if (new Set(inviteeEmails).size !== inviteeEmails.length) {
           return 'Remove duplicate invitee emails before opening the poll.'
         }
-        const detailsControls = naviMain.querySelector('solid-panes-schedule-details')
-          ?.shadowRoot?.querySelectorAll('input, select, textarea, .schedule-pane__all-day-toggle') ?? []
-        if (Array.from([
+        const formControls = [detailsSection, timeProposals, invitees].flatMap(component =>
+          Array.from(component.shadowRoot?.querySelectorAll('input, select, textarea, .schedule-pane__all-day-toggle') ?? [])
+        )
+        if ([
           ...div.querySelectorAll('input, select, textarea'),
-          ...detailsControls
-        ]).some(control => (control as HTMLInputElement).disabled)) {
+          ...formControls
+        ].some(control => (control as HTMLInputElement).disabled)) {
           return 'Wait for the current form changes to finish saving before opening the poll.'
         }
         return null
