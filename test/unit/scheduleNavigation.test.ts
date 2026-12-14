@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Fetcher, graph, literal, sym, UpdateManager } from 'rdflib'
+import { Fetcher, graph, literal, st, sym, UpdateManager } from 'rdflib'
 import { authn, store as sharedStore } from 'solid-logic'
 import { login, ns, widgets } from 'solid-ui'
 import { schedulePane } from '../../src/schedule/schedulePane'
@@ -63,6 +63,7 @@ describe('schedule setup navigation', () => {
     const headerComponent = pane.querySelector('solid-panes-schedule-header')
     const title = headerComponent?.shadowRoot?.querySelector('h2')
     const header = headerComponent?.shadowRoot?.querySelector('header')
+    if (!title) throw new Error('Schedule heading is missing')
     const scheduleTabs = tabs()
     expect(title).toHaveTextContent('Schedule an Event')
     expect(header?.querySelector('icon-lucide-calendar-check-2')).toHaveAttribute('aria-hidden', 'true')
@@ -559,8 +560,11 @@ describe('schedule setup navigation', () => {
     vi.spyOn(authn, 'checkUser').mockResolvedValue(me)
     vi.spyOn(login, 'ensureLoggedIn').mockImplementation(async context => ({ ...context, me }))
     vi.spyOn(store.updater, 'editable').mockReturnValue(false)
-    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, callback) => callback?.(true, ''))
-    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, callback) => callback?.('', true, ''))
+    const fetchSucceeded = true
+    const updateSucceeded = true
+    const noError = ''
+    vi.spyOn(store.fetcher, 'nowOrWhenFetched').mockImplementation((_uri, _options, callback) => callback?.(fetchSucceeded, noError))
+    vi.spyOn(store.updater, 'update').mockImplementation((_deletes, _inserts, callback) => callback?.(noError, updateSucceeded, noError))
     const pane = schedulePane.render(subject, {
       dom: document,
       session: { store }
@@ -704,7 +708,7 @@ describe('schedule setup navigation', () => {
     document.body.appendChild(poll)
     const combobox = await vi.waitFor(() => {
       const element = poll.shadowRoot?.querySelector('solid-ui-combobox')
-      expect(element).not.toBeNull()
+      if (!element) throw new Error('Availability combobox is missing')
       return element
     })
     expect(combobox).toHaveAttribute('placeholder', 'Select your availability')

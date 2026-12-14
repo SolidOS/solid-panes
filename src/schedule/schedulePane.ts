@@ -368,28 +368,28 @@ export const schedulePane = {
           complainIfBad(false, 'Failed to set read ACL on Scheduler details ' + newDetailsDoc.uri + ': no logged-in user')
           return
         }
-          const owner = me
-          kb.fetcher.load(newDetailsDoc)
-            .then(result => {
-              if (!result.ok) {
-                throw new Error(
-                  'Failed to load Scheduler details before setting ACL ' +
+        const owner = me
+        kb.fetcher.load(newDetailsDoc)
+          .then(result => {
+            if (!result.ok) {
+              throw new Error(
+                'Failed to load Scheduler details before setting ACL ' +
                   newDetailsDoc.uri
-                )
-              }
-              return acl.setACLUserPublic(newDetailsDoc.uri, owner, { public: ['Read'] })
-            })
-            .then(() => runNextAgendaItem(agenda))
-            .catch(error => {
-              const aclMessage = error instanceof Error ? error.message : String(error)
-              complainIfBad(
-                false,
-                'Failed to set read ACL on Scheduler details ' +
+              )
+            }
+            return acl.setACLUserPublic(newDetailsDoc.uri, owner, { public: ['Read'] })
+          })
+          .then(() => runNextAgendaItem(agenda))
+          .catch(error => {
+            const aclMessage = error instanceof Error ? error.message : String(error)
+            complainIfBad(
+              false,
+              'Failed to set read ACL on Scheduler details ' +
                   newDetailsDoc.uri +
                   ': ' +
                   aclMessage
-              )
-            })
+            )
+          })
       })
 
       agenda.push(function () {
