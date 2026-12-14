@@ -113,7 +113,7 @@ export default class SchedulePollResults extends WebComponent {
           context.onError(false, 'Could not refresh responses: ' + body)
           return
         }
-        void this.renderPoll().finally(() => refreshButton.removeAttribute('disabled'))
+        this.renderPoll().finally(() => refreshButton.removeAttribute('disabled'))
       })
     })
     this.renderRoot.querySelector('.schedule-poll-results__availability-actions')?.appendChild(refreshButton)
