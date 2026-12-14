@@ -96,7 +96,7 @@
 
   .all-day p {
     margin: 4px 0 0;
-    color: var(--solid-ui-color-gray-400, #99a1af);
+    color: var(--solid-ui-color-gray-600, #4a5565);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
   }
 
@@ -201,7 +201,7 @@
     top: 50%;
     right: 16px;
     transform: translateY(-50%);
-    color: var(--solid-ui-color-gray-400, #99a1af);
+    color: var(--solid-ui-color-gray-600, #4a5565);
     font-size: var(--solid-ui-font-size-md, 1rem);
     pointer-events: none;
   }
@@ -246,7 +246,7 @@
   }
 
   .comment textarea::placeholder {
-    color: var(--solid-ui-color-gray-400, #99a1af);
+    color: var(--solid-ui-color-gray-600, #4a5565);
     opacity: 1;
   }
 
@@ -257,7 +257,7 @@
   .comment-count {
     display: block;
     margin: 8px 0 0;
-    color: var(--solid-ui-color-gray-400, #99a1af);
+    color: var(--solid-ui-color-gray-600, #4a5565);
     font-size: var(--solid-ui-font-size-sm, 0.875rem);
     text-align: right;
   }

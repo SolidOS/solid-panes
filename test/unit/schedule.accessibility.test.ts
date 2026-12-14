@@ -38,8 +38,13 @@ describe('Schedule accessibility', () => {
         : form.value.endsWith('#eventComment')
           ? dom.createElement('textarea')
           : dom.createElement('input')
-      control.setAttribute('aria-label', form.value.split('#').at(-1) ?? 'Schedule field')
-      container.appendChild(control)
+      const label = dom.createElement('div')
+      label.className = 'formFieldName'
+      label.textContent = form.value.split('#').at(-1) ?? 'Schedule field'
+      const value = dom.createElement('div')
+      value.className = 'formFieldValue'
+      value.appendChild(control)
+      container.append(label, value)
       return container
     })
   })
