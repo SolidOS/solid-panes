@@ -128,25 +128,29 @@
     margin: 0 !important;
   }
 
-  .schedule-pane__time-proposal [data-testid='deleteButtonWithCheck'] {
+  .schedule-pane__time-proposal img[data-testid='deleteButtonWithCheck'] {
     grid-column: 3;
     grid-row: 1 / 3;
-    display: flex !important;
-    width: 42px !important;
-    height: 42px !important;
+    box-sizing: content-box;
+    width: 17px !important;
+    height: 17px !important;
     align-self: center;
     justify-self: center;
     margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-    background: transparent !important;
+    padding: 12.5px;
     border-radius: 5px;
+    float: none !important;
+    object-fit: contain;
+    cursor: pointer;
   }
 
-  .schedule-pane__time-proposal [data-testid='deleteButtonWithCheck'] > icon-lucide-trash-2 {
-    width: 16px;
-    height: 16px;
-    margin: 0;
+  .schedule-pane__time-proposal img[data-testid='deleteButtonWithCheck']:hover {
+    background: var(--solid-ui-color-primary-hover, var(--solid-ui-color-lavender-300, #e6dcff));
+  }
+
+  .schedule-pane__time-proposal img[data-testid='deleteButtonWithCheck']:focus-visible {
+    outline: 2px solid var(--solid-ui-color-primary, #7c4dff);
+    outline-offset: 2px;
   }
 
   .schedule-pane__time-proposal > div[style*='position: relative'] {

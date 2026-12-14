@@ -358,26 +358,29 @@
     margin: 0 !important;
   }
 
-  .author-fields [data-testid='deleteButtonWithCheck'] {
+  .author-fields img[data-testid='deleteButtonWithCheck'] {
     grid-column: 4;
     grid-row: 1;
-    display: flex !important;
-    box-sizing: border-box !important;
-    width: 42px !important;
-    height: 42px !important;
+    box-sizing: content-box;
+    width: 17px !important;
+    height: 17px !important;
     align-self: center;
     justify-self: center;
     margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
+    padding: 12.5px;
     border-radius: 5px;
+    float: none !important;
+    object-fit: contain;
     cursor: pointer;
   }
 
-  .author-fields [data-testid='deleteButtonWithCheck'] > icon-lucide-trash-2 {
-    width: 16px;
-    height: 16px;
-    margin: 0;
+  .author-fields img[data-testid='deleteButtonWithCheck']:hover {
+    background: var(--solid-ui-color-primary-hover, var(--solid-ui-color-lavender-300, #e6dcff));
+  }
+
+  .author-fields img[data-testid='deleteButtonWithCheck']:focus-visible {
+    outline: 2px solid var(--solid-ui-color-primary, #7c4dff);
+    outline-offset: 2px;
   }
 
   .author-fields div[style*='position: relative'] {
@@ -432,7 +435,7 @@
       grid-row: 2;
     }
 
-    .author-fields [data-testid='deleteButtonWithCheck'],
+    .author-fields img[data-testid='deleteButtonWithCheck'],
     .author-fields div[style*='position: relative'] {
       grid-column: 3;
       grid-row: 1 / span 2;
@@ -475,7 +478,7 @@
     grid-row: 2;
   }
 
-  .author-fields [data-testid='deleteButtonWithCheck'],
+  .author-fields img[data-testid='deleteButtonWithCheck'],
   .author-fields div[style*='position: relative'] {
     grid-column: 3;
     grid-row: 1 / span 2;

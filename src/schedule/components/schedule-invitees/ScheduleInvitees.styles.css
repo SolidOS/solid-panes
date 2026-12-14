@@ -112,26 +112,26 @@
     justify-self: center;
   }
 
-  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck'] {
-    display: flex !important;
-    box-sizing: border-box !important;
-    width: 42px !important;
-    height: 42px !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
+  .schedule-pane__panel .hoverControl > img[data-testid='deleteButtonWithCheck'] {
+    box-sizing: content-box;
+    width: 17px !important;
+    height: 17px !important;
+    align-self: center;
     margin: 0 !important;
-    padding: 0 !important;
-    float: none !important;
-    background: transparent !important;
+    padding: 12.5px;
     border-radius: 5px;
-    visibility: visible !important;
-    opacity: 1 !important;
+    float: none !important;
+    object-fit: contain;
+    cursor: pointer;
   }
 
-  .schedule-pane__panel .hoverControl > [data-testid='deleteButtonWithCheck'] > icon-lucide-trash-2 {
-    width: 16px;
-    height: 16px;
-    margin: 0;
+  .schedule-pane__panel .hoverControl > img[data-testid='deleteButtonWithCheck']:hover {
+    background: var(--solid-ui-color-primary-hover, var(--solid-ui-color-lavender-300, #e6dcff));
+  }
+
+  .schedule-pane__panel .hoverControl > img[data-testid='deleteButtonWithCheck']:focus-visible {
+    outline: 2px solid var(--solid-ui-color-primary, #7c4dff);
+    outline-offset: 2px;
   }
 
   .schedule-pane__panel div:has(> [data-testid='deleteButtonWithCheck']) > div[style*='position: relative'] > div {

@@ -18,7 +18,6 @@ export function showWorkspaceDialog (options: WorkspaceDialogOptions): void {
   const dialog = dom.createElement('solid-ui-dialog')
   dialog.setAttribute('title', 'Make new Scheduler')
 
-  let workspaceLabelObserver: MutationObserver | undefined
   const closeDialog = () => {
     workspaceLabelObserver?.disconnect()
     const nativeDialog = dialog.shadowRoot?.querySelector('dialog')
@@ -51,7 +50,7 @@ export function showWorkspaceDialog (options: WorkspaceDialogOptions): void {
   )
   workspacePicker.classList.add('schedule-workspace-picker')
   workspacePicker
-    .querySelectorAll<HTMLInputElement>("input[type='text']")
+    .querySelectorAll<HTMLInputElement>('input[type="text"]')
     .forEach(input => input.classList.add('schedule-workspace-picker-input'))
 
   const updateWorkspaceLabels = () => {
@@ -76,7 +75,7 @@ export function showWorkspaceDialog (options: WorkspaceDialogOptions): void {
     })
   }
 
-  workspaceLabelObserver = new MutationObserver(updateWorkspaceLabels)
+  const workspaceLabelObserver = new MutationObserver(updateWorkspaceLabels)
   workspaceLabelObserver.observe(workspacePicker, { childList: true, subtree: true })
   updateWorkspaceLabels()
   content.appendChild(workspacePicker)
