@@ -1,0 +1,120 @@
+:host {
+  display: block;
+
+  section {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border: 1px solid var(--solid-ui-color-lavender-200, #ddd6fe);
+    border-radius: 12px;
+    background: var(--solid-ui-color-lavender-50, #faf5ff);
+  }
+
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    background: var(--solid-ui-color-lavender-100, #ede9fe);
+    color: var(--solid-ui-color-primary, #7c4dff);
+  }
+
+  .icon icon-lucide-link {
+    width: 20px;
+    height: 20px;
+  }
+
+  .content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  h3, p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: var(--solid-ui-font-size-md, 1rem);
+    color: var(--solid-ui-color-gray-800, #101828);
+  }
+
+  p {
+    margin-top: 6px;
+    color: var(--solid-ui-color-gray-500, #667085);
+    font-size: var(--solid-ui-font-size-sm, 0.875rem);
+  }
+
+  .url {
+    display: block;
+    margin-top: 6px;
+    color: var(--solid-ui-color-primary, #7c4dff);
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .copy-fallback {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px;
+    border: 1px solid var(--solid-ui-color-gray-400, #99a1af);
+    border-radius: 5px;
+    font: inherit;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  solid-ui-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .invitation-label {
+    margin-top: 16px;
+  }
+
+  .invitation-text {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 180px;
+    margin-top: 8px;
+    padding: 10px;
+    overflow: auto;
+    border: 1px solid var(--solid-ui-color-gray-200, #eaecf0);
+    border-radius: 8px;
+    background: var(--solid-ui-color-gray-50, #f9fafb);
+    color: var(--solid-ui-color-gray-700, #344054);
+    font: inherit;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  @media (max-width: 768px) {
+    section {
+      flex-wrap: wrap;
+    }
+
+    .content {
+      flex-basis: calc(100% - 64px);
+    }
+
+    .actions {
+      width: 100%;
+    }
+  }
+
+}
