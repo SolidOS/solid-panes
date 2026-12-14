@@ -7,15 +7,14 @@ describe('schedule sharing', () => {
     vi.unstubAllGlobals()
   })
 
-  it('does not expose a link or enable sharing before the poll is ready', async () => {
+  it('does not render sharing before the poll is ready', async () => {
     const share = new ScheduleShare()
     share.pollUrl = 'https://pod.example/poll/details.ttl#event'
     share.pollTitle = 'Team meeting'
     document.body.appendChild(share)
     await share.updateComplete
-    expect(share.shadowRoot).toHaveTextContent('Complete setup and preview the poll before sharing.')
-    expect(share.shadowRoot).not.toHaveTextContent(share.pollUrl)
-    expect(share.shadowRoot?.querySelectorAll('solid-ui-button[disabled]')).toHaveLength(2)
+    expect(share.shadowRoot?.querySelector('section')).toBeNull()
+    expect(share).not.toHaveAttribute('ready')
   })
 
   it('copies the poll link and reports clipboard failures with selectable content', async () => {
@@ -33,7 +32,7 @@ describe('schedule sharing', () => {
     expect(writeText).toHaveBeenCalledWith(share.pollUrl)
     copy?.click()
     await vi.waitFor(() => expect(share.shadowRoot).toHaveTextContent('Could not copy poll link.'))
-    expect(share.shadowRoot?.querySelector('.url')).toHaveTextContent('Team meeting')
+    expect(share.shadowRoot?.querySelector('section')).not.toHaveTextContent('Team meeting')
     expect(share.shadowRoot?.querySelector('.copy-fallback')).toHaveValue(share.pollUrl)
   })
 
@@ -89,6 +88,41 @@ describe('schedule sharing', () => {
     expect(emailButton).toHaveAttribute('variant', 'primary')
     expect(emailButton).toHaveTextContent('Email invitees')
     expect(emailButton?.querySelector('icon-lucide-mail')).not.toBeNull()
+  })
+
+  it('renders icon-only mobile actions without the decorative icon and restores desktop sharing', async () => {
+    const share = new ScheduleShare()
+    share.layout = 'mobile'
+    document.body.appendChild(share)
+    await share.updateComplete
+
+    expect(share.shadowRoot?.querySelector('.icon')).toBeNull()
+    expect(share.shadowRoot?.querySelector('section')).toBeNull()
+
+    share.ready = true
+    await share.updateComplete
+
+    const copy = share.shadowRoot?.querySelector<HTMLElement>('[aria-label="Copy link"]')
+    const email = share.shadowRoot?.querySelector<HTMLElement>('[data-share-options]')
+    for (const action of [copy, email]) {
+      expect(action).toHaveAttribute('variant', 'ghost')
+      expect(action?.textContent?.trim()).toBe('')
+      expect(action?.querySelector('[slot="icon"]')).not.toBeNull()
+    }
+
+    expect(copy).not.toHaveAttribute('disabled')
+    expect(email).not.toHaveAttribute('disabled')
+    email?.click()
+    await share.updateComplete
+    expect(share.shadowRoot?.querySelector('solid-ui-dialog')).not.toBeNull()
+
+    share.layout = 'desktop'
+    await share.updateComplete
+    expect(share.shadowRoot?.querySelector('.icon icon-lucide-link')).not.toBeNull()
+    expect(copy).toHaveAttribute('variant', 'secondary')
+    expect(copy).toHaveTextContent('Copy link')
+    expect(email).toHaveAttribute('variant', 'primary')
+    expect(email).toHaveTextContent('Email invitees')
   })
 
   it.each([[[]], [['not-an-address']], [['guest@example.test', 'invalid']]])(
