@@ -1,4 +1,4 @@
-:host {
+.schedule-navbar {
   display: block;
 
   nav {
@@ -79,7 +79,7 @@
   }
 }
 
-:host([layout='mobile']) {
+.schedule-navbar[layout='mobile'] {
   nav {
     overflow-x: hidden;
   }

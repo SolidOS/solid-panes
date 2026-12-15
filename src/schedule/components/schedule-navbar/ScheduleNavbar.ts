@@ -11,6 +11,10 @@ import styles from './ScheduleNavbar.styles.css'
 export default class ScheduleNavbar extends WebComponent {
   static styles = styles
 
+  protected createRenderRoot () {
+    return this
+  }
+
   @property({ type: Array })
   accessor labels: string[] = []
 
@@ -61,6 +65,7 @@ export default class ScheduleNavbar extends WebComponent {
             id="schedule-navbar-tab-${index}"
             data-index=${index}
             aria-selected=${index === this.activeIndex}
+            aria-controls="schedule-navbar-panel-${index}"
             tabindex=${index === this.activeIndex ? '0' : '-1'}
             aria-label=${label}
             @click=${() => this.selectSlide(index)}
