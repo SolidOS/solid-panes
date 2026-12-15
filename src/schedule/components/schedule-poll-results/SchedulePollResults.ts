@@ -128,22 +128,37 @@ export default class SchedulePollResults extends WebComponent {
         .trim()
         .toLowerCase()
     )
-    const meEmail = normalizeEmail(me)
-    const isMe = (person: NamedNode) => (
-      person.sameTerm(me) || (Boolean(meEmail) && normalizeEmail(person) === meEmail)
-    )
-    const respondents = [...new Map(
-      [
-        ...kb.each(invitation, ns.sched('invitee'))
-          .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
-          .filter(invitee => !isMe(invitee)),
-        ...responseAuthors.filter(respondent => !isMe(respondent)),
-        me
-      ].map(respondent => [
-        normalizeEmail(respondent) || respondent.toNT(),
-        respondent
-      ] as const)
-    ).values()]
+    const participants = [
+      ...kb.each(invitation, ns.sched('invitee'))
+        .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode'),
+      ...responseAuthors,
+      me
+    ]
+    const respondents = new Map(participants.map(person => [person.toNT(), person] as const))
+    const participantElements = new Map<string, Array<{ element: HTMLElement; placeholder: Comment }>>()
+    const updateLabelsByDoc = new Map<string, Array<() => void>>()
+    const trackParticipant = (person: NamedNode, element: HTMLElement) => {
+      const key = person.toNT()
+      const elements = participantElements.get(key) ?? []
+      elements.push({ element, placeholder: dom.createComment('Duplicate participant') })
+      participantElements.set(key, elements)
+    }
+    const reconcileParticipants = () => {
+      // Prefer response authors over invitation-only aliases, and the current viewer over both.
+      const canonicalByEmail = new Map<string, string>()
+      for (const person of participants) {
+        const email = normalizeEmail(person)
+        if (email) canonicalByEmail.set(email, person.toNT())
+      }
+      for (const [key, person] of respondents) {
+        const email = normalizeEmail(person)
+        const duplicate = Boolean(email && canonicalByEmail.get(email) !== key)
+        participantElements.get(key)?.forEach(({ element, placeholder }) => {
+          if (duplicate) element.replaceWith(placeholder)
+          else placeholder.replaceWith(element)
+        })
+      }
+    }
     const insertables: Statement[] = []
     const id = widgets.newThing(resultsDoc).uri
     let myResponse: NamedNode | null = null
@@ -234,9 +249,12 @@ export default class SchedulePollResults extends WebComponent {
         emailElement.hidden = !(personName && emailValue)
       }
       updatePerson()
-      fetcher.nowOrWhenFetched(respondent.doc().uri, undefined, ok => {
-        if (ok && this.isConnected && this.context === context) updatePerson()
-      })
+      const profileUri = respondent.doc().uri
+      if (/^https?:\/\//i.test(profileUri)) {
+        const updateLabels = updateLabelsByDoc.get(profileUri) ?? []
+        updateLabels.push(updatePerson)
+        updateLabelsByDoc.set(profileUri, updateLabels)
+      }
       return person
     }
     const availabilityFor = (respondent: NamedNode, time: Literal) => {
@@ -252,7 +270,7 @@ export default class SchedulePollResults extends WebComponent {
       const list = dom.createElement('ol')
       list.className = 'schedule-poll-results__option-cards'
       list.setAttribute('aria-label', 'Availability by option')
-      const others = respondents.filter(respondent => !respondent.sameTerm(me))
+      const others = [...respondents.values()].filter(respondent => !respondent.sameTerm(me))
       sortedTimes.forEach((time, index) => {
         const card = dom.createElement('li')
         card.className = 'schedule-poll-results__option-card'
@@ -281,6 +299,7 @@ export default class SchedulePollResults extends WebComponent {
           chip.dataset.availability = value ? (value.uri.split(/[#/]/).pop() || '').toLowerCase() : 'none'
           chip.textContent = value ? utils.label(value) : 'No response'
           item.append(createPerson(respondent), chip)
+          trackParticipant(respondent, item)
           responsesList.appendChild(item)
         })
         card.append(heading, yourAvailability)
@@ -309,7 +328,7 @@ export default class SchedulePollResults extends WebComponent {
 
       const options: MatrixOptionsLike = {
         set_x: possibleTimes,
-        set_y: respondents
+        set_y: [...respondents.values()]
       }
       options.set_y = options.set_y.filter(respondent => !respondent.sameTerm(me))
       options.set_y.push(me)
@@ -373,12 +392,13 @@ export default class SchedulePollResults extends WebComponent {
       })
       responseMatrix.querySelectorAll<HTMLTableRowElement>('tr:not(:first-child)').forEach(row => {
         const rowData = row as HTMLTableRowElement & { dataValueNT?: string }
-        const respondent = [...respondents, me].find(candidate => candidate.toNT() === rowData.dataValueNT)
+        const respondent = rowData.dataValueNT ? respondents.get(rowData.dataValueNT) : undefined
         const previousCell = row.firstElementChild
         if (!respondent || !previousCell) return
         const respondentCell = dom.createElement('td')
         previousCell.replaceWith(respondentCell)
         respondentCell.appendChild(createPerson(respondent))
+        trackParticipant(respondent, row)
       })
       const matrixContainer = this.matrixContainer
       if (!matrixContainer) {
@@ -387,6 +407,16 @@ export default class SchedulePollResults extends WebComponent {
       }
       matrixContainer.replaceChildren(responseMatrix)
       renderOptionCards(sortedTimes, formatTime)
+      reconcileParticipants()
+      for (const [profileUri, updateLabels] of updateLabelsByDoc) {
+        fetcher.load(sym(profileUri)).then(() => {
+          if (!this.isConnected || this.context !== context || !responseMatrix.isConnected) return
+          updateLabels.forEach(updateLabel => updateLabel())
+          reconcileParticipants()
+        }).catch(error => {
+          log.debug('Could not load profile for poll consolidation: ' + (error instanceof Error ? error.message : String(error)))
+        })
+      }
     }
     try {
       if (insertables.length) {
@@ -485,24 +515,6 @@ export default class SchedulePollResults extends WebComponent {
       if (!this.isConnected || this.context !== context) return
       const me = loginContext.me
       if (!me) return
-      // Load profile emails before merging invitees with response authors.
-      const responseAuthors = kb.each(invitation, ns.sched('response'))
-        .map(response => kb.any(response as NamedNode, ns.dc('author')))
-        .filter((author): author is NamedNode => author?.termType === 'NamedNode')
-      const invitees = kb.each(invitation, ns.sched('invitee'))
-        .filter((invitee): invitee is NamedNode => invitee.termType === 'NamedNode')
-      const profileDocs = [...new Map(
-        [me, ...invitees, ...responseAuthors].map(person => [person.doc().uri, person.doc()] as const)
-      ).values()]
-      const fetcher = kb.fetcher
-      await Promise.all(profileDocs.map(async profileDoc => {
-        try {
-          await fetcher.load(profileDoc)
-        } catch (error) {
-          log.debug('Could not load profile for poll consolidation: ' + (error instanceof Error ? error.message : String(error)))
-        }
-      }))
-      if (!this.isConnected || this.context !== context) return
       await this.displayMatrix(dataPointForNT, possibleTimes, me)
     } catch (error) {
       context.onError(false, error instanceof Error ? error.message : String(error))
