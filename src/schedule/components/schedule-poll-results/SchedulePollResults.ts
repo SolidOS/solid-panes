@@ -152,7 +152,10 @@ export default class SchedulePollResults extends WebComponent {
       }
       for (const [key, person] of respondents) {
         const email = normalizeEmail(person)
-        const duplicate = Boolean(email && canonicalByEmail.get(email) !== key)
+        const duplicate = Boolean(
+          email && canonicalByEmail.get(email) !== key &&
+          !responseAuthors.some(author => author.sameTerm(person))
+        )
         participantElements.get(key)?.forEach(({ element, placeholder }) => {
           if (duplicate) element.replaceWith(placeholder)
           else placeholder.replaceWith(element)
