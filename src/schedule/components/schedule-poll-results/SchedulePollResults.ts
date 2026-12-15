@@ -242,7 +242,9 @@ export default class SchedulePollResults extends WebComponent {
       emailElement.className = 'schedule-poll-results__person-email'
       details.appendChild(emailElement)
       const updatePerson = () => {
-        const personName = kb.any(respondent, ns.foaf('name'))?.value || ''
+        const personName = kb.any(respondent, ns.foaf('name'))?.value ||
+          kb.any(respondent, ns.vcard('fn'))?.value ||
+          kb.any(respondent, ns.foaf('nick'))?.value || ''
         const email = kb.any(respondent, ns.foaf('mbox'))
         const emailValue = email?.value.replace(/^mailto:/, '') || ''
         const displayName = personName || emailValue || 'Participant'
