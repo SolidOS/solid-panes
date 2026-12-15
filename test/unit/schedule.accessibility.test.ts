@@ -62,6 +62,13 @@ describe('Schedule accessibility', () => {
   it('keeps schedule navigation accessible', async () => {
     const navbar = new ScheduleNavbar()
     navbar.labels = ['Event details', 'Time proposals', 'Invitees']
+    const panels = navbar.labels.map((_, index) => {
+      const panel = document.createElement('section')
+      panel.id = `schedule-navbar-panel-${index}`
+      panel.setAttribute('role', 'tabpanel')
+      return panel
+    })
+    document.body.append(...panels)
     document.body.appendChild(navbar)
     await navbar.updateComplete
     await expectAxeClean(navbar)

@@ -777,6 +777,7 @@ export const schedulePane = {
       )
 
       const navbarElement = dom.createElement('solid-panes-schedule-navbar')
+      navbarElement.classList.add('schedule-navbar')
       navbarElement.labels = stepLabels
       navbarElement.layout = layout
       const setActiveSection = (index: number) => {
@@ -789,6 +790,7 @@ export const schedulePane = {
           }
           scheduleSection.active = sectionIndex === index
           scheduleSection.tabId = `schedule-navbar-tab-${sectionIndex}`
+          scheduleSection.id = `schedule-navbar-panel-${sectionIndex}`
           scheduleSection.layout = layout
         })
       }
