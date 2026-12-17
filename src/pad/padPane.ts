@@ -1,5 +1,5 @@
 import { icons, ns, pad, widgets, login } from 'solid-ui'
-import { authn, AppDetails, solidLogicSingleton } from 'solid-logic'
+import { authn, AppDetails } from 'solid-logic'
 import { graph, log, NamedNode, Namespace, sym, serialize, Store } from 'rdflib'
 import { PaneDefinition } from 'pane-registry'
 import { managePadParticipation } from './padParticipation'
@@ -11,7 +11,7 @@ import './padPane.css'
 const PAD_PANE_ELEMENT = 'solid-panes-pad-pane'
 
 type PadPaneElement = HTMLElement & {
-  disposePadSubscription?: () => void
+  disposePadPane?: () => void
 }
 
 function createPadPaneElement (dom: Document): PadPaneElement {
@@ -22,11 +22,11 @@ function createPadPaneElement (dom: Document): PadPaneElement {
 
   if (!view.customElements.get(PAD_PANE_ELEMENT)) {
     class PadPaneRoot extends view.HTMLElement {
-      disposePadSubscription?: () => void
+      disposePadPane?: () => void
 
       disconnectedCallback () {
         queueMicrotask(() => {
-          if (!this.isConnected) this.disposePadSubscription?.()
+          if (!this.isConnected) this.disposePadPane?.()
         })
       }
     }
@@ -127,110 +127,9 @@ const paneDef: PaneDefinition = {
     }
 
     let disposed = false
-    let padReady = false
-    let subscriptionGeneration = 0
-    let notificationSubscription: { close: () => void } | null = null
-    let pendingRefreshGeneration: number | null = null
-    let subscriptionStatus: HTMLElement | null = null
-    const setSubscriptionStatus = (text: string, state: string) => {
-      if (subscriptionStatus) {
-        subscriptionStatus.textContent = text
-        subscriptionStatus.dataset.state = state
-      }
-    }
-    const refreshPad = () => {
-      const generation = pendingRefreshGeneration
-      pendingRefreshGeneration = null
-      if (!disposed && generation === subscriptionGeneration && notepadElement) {
-        notepadElement.reloadAndSync()
-      }
-    }
-    const requestPadRefresh = (generation: number) => {
-      if (disposed || !notepadElement) return
-      pendingRefreshGeneration = generation
-      if (updater?.requestDownstreamAction) {
-        updater.requestDownstreamAction(padDoc, refreshPad)
-      } else {
-        refreshPad()
-      }
-    }
-    const closeNotificationSubscription = () => {
-      subscriptionGeneration++
-      pendingRefreshGeneration = null
-      notificationSubscription?.close()
-      notificationSubscription = null
-    }
-
-    const startNotificationSubscription = () => {
-      const generation = ++subscriptionGeneration
-      setSubscriptionStatus('Connecting to live updates…', 'connecting')
-      const notification = (solidLogicSingleton as any).notification
-      notification.subscribeToUpdates(padDoc.uri, {
-        onChange: () => {
-          if (!disposed && generation === subscriptionGeneration) {
-            requestPadRefresh(generation)
-          }
-        },
-        onError: error => {
-          if (!disposed && generation === subscriptionGeneration) {
-            log.error('Pad notifications failed: ' + error)
-            setSubscriptionStatus(
-              'Live updates unavailable — using manual refresh',
-              'fallback'
-            )
-          }
-        }
-      }).then(subscription => {
-        if (disposed || generation !== subscriptionGeneration) {
-          subscription?.close()
-          return
-        }
-        notificationSubscription = subscription
-        if (!subscription) {
-          setSubscriptionStatus(
-            'Live updates unavailable — using manual refresh',
-            'fallback'
-          )
-          log.warn(
-            'Pad server does not advertise supported notifications: ' +
-              padDoc.uri
-          )
-        } else {
-          setSubscriptionStatus('Live updates connected', 'live')
-        }
-      }).catch(error => {
-        if (!disposed && generation === subscriptionGeneration) {
-          log.error('Could not subscribe to pad notifications: ' + error)
-          setSubscriptionStatus(
-            'Live updates unavailable — using manual refresh',
-            'fallback'
-          )
-        }
-      })
-    }
-
-    const onIdentityChange = () => {
-      closeNotificationSubscription()
-      if (!disposed && padReady && authn.currentUser()) {
-        startNotificationSubscription()
-      }
-    }
-
-    const sessionEvents = authn.authSession?.events
-    const identityEvents = [
-      'login',
-      'logout',
-      'sessionChange',
-      'identityReplaced',
-      'sessionRestore'
-    ] as const
-    identityEvents.forEach(event => sessionEvents?.on(event, onIdentityChange))
-
-    const disposePadSubscription = () => {
+    const disposePadPane = () => {
       if (disposed) return
       disposed = true
-      closeNotificationSubscription()
-      identityEvents.forEach(event => sessionEvents?.off(event, onIdentityChange))
     }
 
     // Access control
@@ -565,7 +464,6 @@ const paneDef: PaneDefinition = {
       }
       options.exists = exists
       notepadElement = pad.notepad(dom, padDoc, subject, me, options)
-      padReady = true
       naviMain.appendChild(notepadElement)
 
       const partipationTarget =
@@ -583,7 +481,16 @@ const paneDef: PaneDefinition = {
         throw new Error('Store has no updater')
       }
 
-      startNotificationSubscription()
+      const legacyUpdatesEnabled = store.updater.setRefreshHandler(
+        padDoc,
+        notepadElement.reloadAndSync
+      )
+      if (!legacyUpdatesEnabled) {
+        log.warn(
+          'Pad server does not advertise legacy live updates; collaboration refresh is unavailable until Solid Logic notifications are enabled: ' +
+            padDoc.uri
+        )
+      }
     }
 
     // Read or create empty data file
@@ -661,7 +568,7 @@ const paneDef: PaneDefinition = {
 
     const div = createPadPaneElement(dom)
     div.classList.add('pad-pane-root')
-    div.disposePadSubscription = disposePadSubscription
+    div.disposePadPane = disposePadPane
 
     //  Build the DOM
     const structure = div.appendChild(dom.createElement('div')) // responsive flex layout
@@ -689,10 +596,6 @@ const paneDef: PaneDefinition = {
 
     const naviStatus = structure.appendChild(dom.createElement('div')) // status etc
     naviStatus.className = 'pad-row'
-    subscriptionStatus = naviStatus.appendChild(dom.createElement('div'))
-    subscriptionStatus.className = 'pad-subscription-status'
-    subscriptionStatus.setAttribute('role', 'status')
-    subscriptionStatus.setAttribute('aria-live', 'polite')
     const statusArea = naviStatus.appendChild(dom.createElement('div'))
 
     const naviSpawn = structure.appendChild(dom.createElement('div')) // create new
