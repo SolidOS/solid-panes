@@ -30,20 +30,6 @@
   align-items: center;
 }
 
-.pad-subscription-status {
-  min-height: 1.5rem;
-  color: var(--solid-ui-color-gray-600, #4a5565);
-  font-size: var(--solid-ui-font-size-sm, 0.875rem);
-}
-
-.pad-subscription-status[data-state='live'] {
-  color: var(--solid-ui-color-primary, #7c4dff);
-}
-
-.pad-subscription-status[data-state='fallback'] {
-  color: var(--solid-ui-color-error, #b00020);
-}
-
 .pad-cell {
   flex: 1 1 auto;
 }
