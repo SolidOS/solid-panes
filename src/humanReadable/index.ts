@@ -15,6 +15,11 @@ import { renderJsonContent } from './jsonPreview'
 import { renderPlainTextContent } from './textPreview'
 import { createPreviewContainer } from './previewFrame'
 import { escapeAttribute, HTML_PREVIEW_SANDBOX } from './previewHelpers'
+import fileBracesCornerIcon from '../icons/file-braces-corner.svg'
+import fileMarkdownIcon from '../icons/file-markdown.svg'
+import filePdfIcon from '../icons/file-pdf.svg'
+import fileTextIcon from '../icons/file-text.svg'
+import fileCodeIcon from '../icons/file-code-corner.svg'
 import type IframePreview from '../components/iframe-preview'
 import '../components/iframe-preview'
 import type PdfViewer from '../components/pdf-viewer'
@@ -55,6 +60,25 @@ const isJsonFile = (uri?: string | null): boolean => {
   return /\.(json|jsonld)$/i.test(path)
 }
 
+const isHtmlFile = (uri?: string | null, contentType?: string | null): boolean => {
+  if (contentType === 'text/html') return true
+  if (!uri) return false
+  const path = uri.split('?')[0].split('#')[0]
+  return /\.html?$/i.test(path)
+}
+
+const isPdfFile = (uri?: string | null, contentType?: string | null): boolean => {
+  if (contentType === 'application/pdf') return true
+  if (!uri) return false
+  const path = uri.split('?')[0].split('#')[0]
+  return /\.pdf$/i.test(path)
+}
+
+const getContentType = (subject: NamedNode, context: DataBrowserContext): string | null => {
+  const contentTypes = context.session.store.fetcher.getHeader(subject.doc(), 'content-type')
+  return contentTypes?.[0]?.split(';', 1)[0].trim() || null
+}
+
 const isJsonContentType = (contentType?: string | null): boolean =>
   contentType === 'application/json' || contentType === 'application/ld+json'
 
@@ -63,9 +87,53 @@ const canUseJsonExtensionFallback = (contentType?: string | null): boolean =>
 
 // Cache for dokieli detection results (keyed by subject URI)
 const dokieliCache = new Map<string, DokieliCacheValue>()
+const dokieliDetectionRequests = new Map<string, Promise<DokieliCacheValue>>()
 
 const isDokieliHtml = (text: string): boolean =>
   text.includes('<script src="https://dokie.li/scripts/dokieli.js">') || text.includes('dokieli.css')
+
+function readDokieliResult (
+  subject: NamedNode,
+  context: DataBrowserContext
+): DokieliCacheValue | undefined {
+  const cachedResult = dokieliCache.get(subject.uri)
+  if (cachedResult) return cachedResult
+
+  const responseText = context.session.store.fetcher.getHeader(subject.doc(), 'content')
+  if (!responseText?.length) return undefined
+
+  const result = isDokieliHtml(responseText[0]) ? 'dokieli' : 'html'
+  dokieliCache.set(subject.uri, result)
+  return result
+}
+
+function detectDokieliHtml (
+  subject: NamedNode,
+  context: DataBrowserContext
+): Promise<DokieliCacheValue> {
+  const cachedResult = readDokieliResult(subject, context)
+  if (cachedResult) return Promise.resolve(cachedResult)
+
+  const inFlight = dokieliDetectionRequests.get(subject.uri)
+  if (inFlight) return inFlight
+
+  const request: Promise<DokieliCacheValue> = Promise.resolve()
+    .then(() => context.session.store.fetcher._fetch(subject.uri))
+    .then(response => response.text())
+    .then(text => {
+      const result: DokieliCacheValue = isDokieliHtml(text) ? 'dokieli' : 'html'
+      dokieliCache.set(subject.uri, result)
+      return result
+    })
+    .catch((): DokieliCacheValue => {
+      dokieliCache.set(subject.uri, 'html')
+      return 'html'
+    })
+    .finally(() => dokieliDetectionRequests.delete(subject.uri))
+
+  dokieliDetectionRequests.set(subject.uri, request)
+  return request
+}
 
 // srcdoc documents resolve relative URLs against about:srcdoc, so point them back at the resource.
 export function withBaseHref (html: string, baseUri: string): string {
@@ -290,59 +358,40 @@ function mountDokieliBridge (
 
 const humanReadablePane: HumanReadablePaneDefinition = {
   icon: function (subject: NamedNode, context: DataBrowserContext): HumanReadableIcon {
+    if (subject && isJsonFile(subject.uri)) {
+      return fileBracesCornerIcon
+    }
+
+    const contentType = getContentType(subject, context)
+    if (isPdfFile(subject.uri, contentType)) {
+      return filePdfIcon
+    }
+
     // Markdown files detected by extension
     if (subject && isMarkdownFile(subject.uri)) {
-      return icons.iconBase + 'markdown.svg'
+      return fileMarkdownIcon
     }
 
     // Dokieli files detected by content check
     if (subject) {
-      const kb = context.session.store
-
       // Check cache from previous detection
-      const cachedResult = dokieliCache.get(subject.uri)
+      const cachedResult = readDokieliResult(subject, context)
       if (cachedResult === 'dokieli') {
         return icons.iconBase + 'dokieli-logo.png'
       } else if (cachedResult === 'html') {
-        return icons.originalIconBase + 'tango/22-text-x-generic.png'
-      }
-
-      // Check if content already fetched (synchronous)
-      const responseText = kb.fetcher.getHeader(subject.doc(), 'content')
-      if (responseText && responseText.length > 0) {
-        const text = responseText[0]
-        const isDokieli = text.includes('<script src="https://dokie.li/scripts/dokieli.js">') ||
-                         text.includes('dokieli.css')
-        dokieliCache.set(subject.uri, isDokieli ? 'dokieli' : 'html')
-        return isDokieli
-          ? icons.iconBase + 'dokieli-logo.png'
-          : icons.originalIconBase + 'tango/22-text-x-generic.png'
+        return fileCodeIcon
       }
 
       // Content not yet fetched - return a promise (async detection)
-      const cts = kb.fetcher.getHeader(subject.doc(), 'content-type')
-      const ct = cts ? cts[0].split(';', 1)[0].trim() : null
-
-      if (ct === 'text/html') {
-        return kb.fetcher._fetch(subject.uri)
-          .then(response => response.text())
-          .then(text => {
-            const isDokieli = text.includes('<script src="https://dokie.li/scripts/dokieli.js">') ||
-                             text.includes('dokieli.css')
-            dokieliCache.set(subject.uri, isDokieli ? 'dokieli' : 'html')
-            return isDokieli
-              ? icons.iconBase + 'dokieli-logo.png'
-              : icons.originalIconBase + 'tango/22-text-x-generic.png'
-          })
-          .catch(() => {
-            dokieliCache.set(subject.uri, 'html')
-            return icons.originalIconBase + 'tango/22-text-x-generic.png'
-          })
+      if (isHtmlFile(subject.uri, contentType)) {
+        return detectDokieliHtml(subject, context).then(result => result === 'dokieli'
+          ? icons.iconBase + 'dokieli-logo.png'
+          : fileCodeIcon)
       }
     }
 
     // Default for all other human-readable content
-    return icons.originalIconBase + 'tango/22-text-x-generic.png'
+    return fileTextIcon
   },
 
   name: 'humanReadable',
@@ -427,24 +476,12 @@ const humanReadablePane: HumanReadablePaneDefinition = {
 
     if (
       hasContentTypeIn(kb, subject, allowed) ||
-      hasContentTypeIn2(kb, subject, allowed)
+      hasContentTypeIn2(kb, subject, allowed) ||
+      isHtmlFile(subject.uri, contentType)
     ) {
       // For HTML files, check if it's dokieli (async check, store result for later)
-      const cts = kb.fetcher.getHeader(subject.doc(), 'content-type')
-      const ct = cts ? cts[0].split(';', 1)[0].trim() : null
-
-      if (ct === 'text/html' && !dokieliCache.has(subject.uri)) {
-        // Async check for dokieli, don't wait for result
-        kb.fetcher._fetch(subject.uri)
-          .then(response => response.text())
-          .then(text => {
-            const isDokieli = text.includes('<script src="https://dokie.li/scripts/dokieli.js">') ||
-                             text.includes('dokieli.css')
-            dokieliCache.set(subject.uri, isDokieli ? 'dokieli' : 'html')
-          })
-          .catch(() => {
-            dokieliCache.set(subject.uri, 'html')
-          })
+      if (isHtmlFile(subject.uri, contentType) && !readDokieliResult(subject, context)) {
+        detectDokieliHtml(subject, context).then(() => undefined)
       }
 
       return 'View'

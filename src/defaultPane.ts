@@ -10,6 +10,7 @@ import * as $rdf from 'rdflib'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
 import type { BlankNode, Literal, NamedNode, Statement } from 'rdflib'
 import './defaultPane.css'
+import fileSearchCornerIcon from './icons/file-search-corner.svg'
 
 const ns = UI.ns
 type DefaultPaneSubject = NamedNode | BlankNode | Literal
@@ -35,7 +36,7 @@ type DefaultPaneOutliner = {
 }
 
 export const defaultPane: DefaultPaneDefinition = {
-  icon: UI.icons.originalIconBase + 'about.png',
+  icon: fileSearchCornerIcon,
 
   name: 'default',
 

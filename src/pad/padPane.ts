@@ -1,9 +1,10 @@
-import { icons, ns, pad, widgets, login } from 'solid-ui'
+import { ns, pad, widgets, login } from 'solid-ui'
 import { authn, AppDetails } from 'solid-logic'
 import { graph, log, NamedNode, Namespace, sym, serialize, Store } from 'rdflib'
 import { PaneDefinition } from 'pane-registry'
 import { managePadParticipation } from './padParticipation'
 import './padPane.css'
+import notebookPenIcon from '../icons/notebook-pen.svg'
 /*   pad Pane
  **
  */
@@ -38,8 +39,7 @@ function createPadPaneElement (dom: Document): PadPaneElement {
 }
 
 const paneDef: PaneDefinition = {
-  // icon:  (module.__dirname || __dirname) + 'images/ColourOn.png',
-  icon: icons.iconBase + 'noun_79217.svg',
+  icon: notebookPenIcon,
 
   name: 'pad',
 

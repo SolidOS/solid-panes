@@ -8,6 +8,12 @@ import type { NamedNode } from 'rdflib'
 import './imagePane.css'
 import { resourceFilename } from './humanReadable/previewHelpers'
 import 'solid-ui/components/error-state'
+import imageIcon from './icons/file-image.svg'
+
+function isImageFile (uri: string): boolean {
+  const path = uri.split('?')[0].split('#')[0]
+  return /\.(avif|bmp|gif|jpe?g|png|svg|tiff?|webp)$/i.test(path)
+}
 
 type FetcherLike = {
   getHeader: (subject: NamedNode, header: string) => string[] | undefined
@@ -47,7 +53,7 @@ function contentTypeMatch (
 }
 
 export const imagePane: ImagePane = {
-  icon: UI.icons.originalIconBase + 'tango/22-image-x-generic.png',
+  icon: imageIcon,
 
   name: 'image',
 
@@ -57,7 +63,7 @@ export const imagePane: ImagePane = {
       subject,
       UI.ns.rdf('type'),
       store.sym('http://purl.org/dc/terms/Image')
-    ) || contentTypeMatch(store, subject, ['image/'])
+    ) || contentTypeMatch(store, subject, ['image/']) || isImageFile(subject.uri)
     if (!isImageResource) {
       // NB: Not dc: namespace!
       return null

@@ -9,7 +9,7 @@
 //         - Expand automatically all the way down
 //         - original source view?  Use ffox view source
 
-import { icons, log, ns, utils, widgets } from 'solid-ui'
+import { log, ns, utils, widgets } from 'solid-ui'
 import { Serializer } from 'rdflib'
 import DOMPurify from 'dompurify'
 import type { DataBrowserContext, RenderEnvironment } from 'pane-registry'
@@ -20,6 +20,8 @@ import type {
   Statement
 } from 'rdflib'
 import './dataContentPane.css'
+
+const dataContentIcon = new URL('./icons/file-rdf.svg', import.meta.url).href
 
 type SubjectTerm = NamedNode | BlankNode
 type ObjectTerm = Statement['object'] | Formula
@@ -55,7 +57,7 @@ function openDataContentLink (event: Event): void {
 }
 
 export const dataContentPane = {
-  icon: icons.originalIconBase + 'rdf_flyer.24.gif',
+  icon: dataContentIcon,
 
   name: 'dataContents',
 
