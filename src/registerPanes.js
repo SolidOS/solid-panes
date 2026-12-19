@@ -36,7 +36,6 @@ import { defaultPane } from './defaultPane'
 import uiPane from './ui/pane.js'
 import { log } from 'solid-ui'
 
-import sharingPane from './sharing/sharingPane'
 import internalPane from './internal/internalPane'
 
 import homePane from './home/homePane'
@@ -133,9 +132,6 @@ export function registerPanes (register) {
   // register(require("photoPane.js"))
   // register(require("tagPane.js"))
   // register(require("photoImportPane.js"))
-
-  // The sharing pane is fairly generic and administrative  201
-  register(sharingPane)
 
   // The internals pane is always (almost?) the last as it is the least user-friendly
   register(internalPane)

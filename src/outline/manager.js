@@ -240,10 +240,7 @@ export default function (context) {
   async function loadRelevantPanes (subject, context) {
     // make sure container representation is loaded (when server returns index.html)
     if (subject.uri.endsWith('/')) { await loadContainerRepresentation(subject) }
-    return UI.getRelevantPanes(subject, context, {
-      excludedPaneNames: ['sharing'],
-      fallbackPaneName: 'internal'
-    })
+    return UI.getRelevantPanes(subject, context, { fallbackPaneName: 'internal' })
   }
 
   function setQueryButtonVisibility (shouldShow) {
