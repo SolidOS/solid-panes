@@ -64,7 +64,7 @@ const isHtmlFile = (uri?: string | null, contentType?: string | null): boolean =
   if (contentType === 'text/html') return true
   if (!uri) return false
   const path = uri.split('?')[0].split('#')[0]
-  return /\.html?$/i.test(path)
+  return (!contentType || contentType === 'application/octet-stream') && /\.html?$/i.test(path)
 }
 
 const isPdfFile = (uri?: string | null, contentType?: string | null): boolean => {
@@ -75,8 +75,14 @@ const isPdfFile = (uri?: string | null, contentType?: string | null): boolean =>
 }
 
 const getContentType = (subject: NamedNode, context: DataBrowserContext): string | null => {
-  const contentTypes = context.session.store.fetcher.getHeader(subject.doc(), 'content-type')
-  return contentTypes?.[0]?.split(';', 1)[0].trim() || null
+  const store = context.session.store
+  const contentTypes = store.fetcher.getHeader(subject.doc(), 'content-type')
+  const headerType = contentTypes?.[0]?.split(';', 1)[0].trim() || null
+  if (headerType) return headerType
+
+  const types = store.findTypeURIs?.(subject) ?? {}
+  return ['text/html', 'application/pdf', 'application/json', 'application/ld+json', 'text/markdown', 'text/plain']
+    .find(type => Util.mediaTypeClass(type).uri in types) ?? null
 }
 
 const isJsonContentType = (contentType?: string | null): boolean =>
@@ -358,11 +364,11 @@ function mountDokieliBridge (
 
 const humanReadablePane: HumanReadablePaneDefinition = {
   icon: function (subject: NamedNode, context: DataBrowserContext): HumanReadableIcon {
-    if (subject && isJsonFile(subject.uri)) {
+    const contentType = getContentType(subject, context)
+    if (isJsonContentType(contentType) ||
+      (subject && isJsonFile(subject.uri) && canUseJsonExtensionFallback(contentType))) {
       return fileBracesCornerIcon
     }
-
-    const contentType = getContentType(subject, context)
     if (isPdfFile(subject.uri, contentType)) {
       return filePdfIcon
     }
