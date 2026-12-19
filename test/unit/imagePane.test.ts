@@ -26,6 +26,7 @@ describe('image pane', () => {
 
   it('does not claim non-image resources without an image RDF type', () => {
     const { subject, context } = contextFor('text/html')
+    subject.uri = 'https://pod.example/document.html'
 
     expect(imagePane.label(subject as any, context)).toBeNull()
   })
