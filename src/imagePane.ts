@@ -63,7 +63,10 @@ export const imagePane: ImagePane = {
       subject,
       UI.ns.rdf('type'),
       store.sym('http://purl.org/dc/terms/Image')
-    ) || contentTypeMatch(store, subject, ['image/']) || isImageFile(subject.uri)
+    ) || contentTypeMatch(store, subject, ['image/']) ||
+      ((store.fetcher.getHeader(subject, 'content-type') ?? [])
+        .every(type => type.split(';', 1)[0].trim().toLowerCase() === 'application/octet-stream') &&
+        isImageFile(subject.uri))
     if (!isImageResource) {
       // NB: Not dc: namespace!
       return null
