@@ -1,14 +1,15 @@
 /*   Single video play Pane
  **
  */
-import { icons, log } from 'solid-ui'
+import { log } from 'solid-ui'
 import { Util } from 'rdflib'
 import './videoPane.css'
 import { resourceFilename } from '../humanReadable/previewHelpers'
 import 'solid-ui/components/error-state'
+import videoIcon from '../icons/clapperboard.svg'
 
 export default {
-  icon: icons.iconBase + 'noun_1619.svg',
+  icon: videoIcon,
 
   name: 'video',
 

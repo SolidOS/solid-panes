@@ -4,14 +4,14 @@
  ** or at least the RDF semantics we attribute to that resource,
  ** in generated N3 syntax.
  */
-import * as UI from 'solid-ui'
+import { ns } from 'solid-ui'
 import * as $rdf from 'rdflib'
 import type { DataBrowserContext } from 'pane-registry'
 import type { NamedNode, Statement } from 'rdflib'
 import './n3Pane.css'
 import './components/editor-card'
 
-const ns = UI.ns
+const n3Icon = new URL('./icons/file-n3.svg', import.meta.url).href
 
 type N3PaneLike = {
   icon: string
@@ -22,7 +22,7 @@ type N3PaneLike = {
 }
 
 export const n3Pane: N3PaneLike = {
-  icon: UI.icons.originalIconBase + 'w3c/n3_smaller.png',
+  icon: n3Icon,
 
   name: 'n3',
 

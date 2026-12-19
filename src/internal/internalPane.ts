@@ -9,9 +9,10 @@ import { PaneDefinition } from 'pane-registry'
 import './internalPane.css'
 import MessageDialog from 'solid-ui/components/message-dialog'
 import { requestResourceDeletion } from 'solid-ui/components/resource-actions-menu'
+import wrenchIcon from '../icons/wrench.svg'
 
 const pane: PaneDefinition = {
-  icon: icons.originalIconBase + 'tango/22-emblem-system.png',
+  icon: wrenchIcon,
 
   name: 'internal',
 

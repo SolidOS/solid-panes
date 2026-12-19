@@ -5,11 +5,13 @@
  ** in generated N3 syntax.
  */
 
-import { ns, icons } from 'solid-ui'
+import { ns } from 'solid-ui'
 import type { DataBrowserContext } from 'pane-registry'
 import { Serializer, type NamedNode, type Statement } from 'rdflib'
 import './RDFXMLPane.css'
 import './components/editor-card'
+
+const rdfXmlIcon = new URL('./icons/file-code-2.svg', import.meta.url).href
 
 type RDFXMLPaneDefinition = {
   icon: string
@@ -20,7 +22,7 @@ type RDFXMLPaneDefinition = {
 }
 
 export const RDFXMLPane: RDFXMLPaneDefinition = {
-  icon: icons.originalIconBase + '22-text-xml4.png',
+  icon: rdfXmlIcon,
 
   name: 'RDFXML',
 
