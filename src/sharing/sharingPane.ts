@@ -10,6 +10,8 @@
 
 import { aclControl, icons, ns } from 'solid-ui'
 
+// Sharing is now handled by the AccessControlModal dialog. Keep this legacy pane
+// available in the source for compatibility, but do not register it as an active pane.
 const sharingPane = {
   icon: icons.iconBase + 'padlock-timbl.svg',
 
