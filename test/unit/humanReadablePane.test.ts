@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sym } from 'rdflib'
+import { sym, Util } from 'rdflib'
 import { authn } from 'solid-logic'
 import type IframePreview from '../../src/components/iframe-preview/IframePreview'
 import humanReadablePane, {
@@ -48,6 +48,75 @@ async function waitForSrcdoc (pane: Element, text: string) {
     expect(getFrame(pane)?.srcdoc).toContain(text)
   })
 }
+
+describe('human readable pane icons', () => {
+  it('detects HTML icons for resources with listing media-type metadata', () => {
+    const subject = sym(`${window.location.origin}/docs/listing-only-icon.html`)
+    const fetch = vi.fn().mockResolvedValue(htmlResponse('<html></html>'))
+    const store = {
+      fetcher: {
+        getHeader: vi.fn().mockReturnValue(undefined),
+        _fetch: fetch
+      },
+      findTypeURIs: vi.fn().mockReturnValue({
+        [Util.mediaTypeClass('text/html').uri]: true
+      })
+    }
+    const context = { session: { store } } as any
+
+    expect(humanReadablePane.label(subject, context)).toBe('View')
+    return expect(humanReadablePane.icon(subject, context)).resolves.toContain('m10%2012.5')
+  })
+
+  it('uses the file-text icon for plain-text resources', () => {
+    const subject = sym(`${window.location.origin}/docs/notes.txt`)
+    const context = { session: { store: { fetcher: { getHeader: vi.fn() } } } } as any
+
+    expect(humanReadablePane.icon(subject, context)).toContain('M15%202H6')
+  })
+
+  it('uses the file-braces-corner icon for JSON resources', () => {
+    const subject = sym(`${window.location.origin}/docs/data.json`)
+    const context = { session: { store: { fetcher: { getHeader: vi.fn() } } } } as any
+
+    expect(humanReadablePane.icon(subject, context)).toContain('M14%202v5')
+  })
+
+  it('uses the file-markdown icon for Markdown resources', () => {
+    const subject = sym(`${window.location.origin}/docs/readme.md`)
+    const context = { session: { store: { fetcher: { getHeader: vi.fn() } } } } as any
+
+    expect(humanReadablePane.icon(subject, context)).toContain('M7%2017v-5')
+  })
+
+  it('uses the file-pdf icon for PDF resources', () => {
+    const subject = sym(`${window.location.origin}/docs/report.pdf`)
+    const context = { session: { store: { fetcher: { getHeader: vi.fn() } } } } as any
+
+    expect(humanReadablePane.icon(subject, context)).toContain('M14%202v5')
+  })
+
+  it('shares one Dokieli detection request between label and icon', async () => {
+    const subject = sym(`${window.location.origin}/docs/shared-dokieli-detection.html`)
+    const fetch = vi.fn().mockResolvedValue(htmlResponse(
+      '<html><head><script src="https://dokie.li/scripts/dokieli.js"></script></head></html>'
+    ))
+    const store = {
+      fetcher: {
+        getHeader: vi.fn((_subject, header) => header === 'content-type'
+          ? ['text/html']
+          : undefined),
+        _fetch: fetch
+      },
+      findTypeURIs: vi.fn().mockReturnValue({})
+    }
+    const context = { session: { store } } as any
+
+    expect(humanReadablePane.label(subject, context)).toBe('View')
+    await expect(humanReadablePane.icon(subject, context)).resolves.toContain('dokieli-logo.png')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('withBaseHref', () => {
   it('inserts a base element at the start of head', () => {
