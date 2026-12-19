@@ -1,12 +1,11 @@
 import * as UI from 'solid-ui'
-import type { DataBrowserContext, PaneDefinition } from 'pane-registry'
+import { resolvePaneIcon, type PaneMenuPane } from 'solid-ui'
+import type { DataBrowserContext } from 'pane-registry'
 import type { NamedNode } from 'rdflib'
 import personIcon from '../icons/person.svg'
 import friendsIcon from '../icons/friends.svg'
 
-type ExplorerPane = Omit<PaneDefinition, 'icon'> & {
-  icon: string | ((subject: NamedNode, context: DataBrowserContext) => string | undefined)
-}
+type ExplorerPane = PaneMenuPane
 
 export function getPaneIcon (
   pane: ExplorerPane | undefined,
@@ -15,9 +14,7 @@ export function getPaneIcon (
 ) {
   if (!pane) return undefined
 
-  return typeof pane.icon === 'function'
-    ? pane.icon(subject, context)
-    : pane.icon
+  return resolvePaneIcon(pane, subject, context)
 }
 
 export async function getPaneItems (
