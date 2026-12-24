@@ -5,7 +5,7 @@ import type { LiveStore, NamedNode } from 'rdflib'
 import { resourceFilename } from '../../humanReadable/previewHelpers'
 import 'solid-ui/components/error-state'
 import styles from './PdfViewier.styles.css'
-const pdfWorkerUrl = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 type PdfJsModule = typeof import('pdfjs-dist')
 type PdfDocument = Awaited<ReturnType<PdfJsModule['getDocument']>['promise']>
