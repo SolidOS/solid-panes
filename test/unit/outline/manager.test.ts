@@ -1,5 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ContextProvider } from '@lit/context'
 import { authn, solidLogicSingleton, store } from 'solid-logic'
+import { DEFAULT_AUTH_CONTEXT, providerContext } from 'solid-ui'
 import type { PaneDefinition } from 'pane-registry'
 import * as paneRegistry from 'pane-registry'
 import type FileExplorerHeader from 'solid-ui/components/file-explorer-header'
@@ -52,6 +54,13 @@ const mockPaneRegistry = {
 }
 
 describe('manager', () => {
+  beforeEach(() => {
+    new ContextProvider(document.body, {
+      context: providerContext,
+      initialValue: { auth: DEFAULT_AUTH_CONTEXT, store: solidLogicSingleton.store }
+    })
+  })
+
   describe('navbar visibility during navigation', () => {
     beforeEach(() => {
       isInViewerPodMock.mockReset().mockResolvedValue(false)
